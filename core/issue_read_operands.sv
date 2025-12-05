@@ -78,8 +78,10 @@ module issue_read_operands
     input logic lsu_ready_i,
     // Load store unit FU is valid - EX_STAGE
     output logic [CVA6Cfg.NrIssuePorts-1:0] lsu_valid_o,
+    // output logic lsu_valid_o,
     // Mult FU is valid - EX_STAGE
     output logic [CVA6Cfg.NrIssuePorts-1:0] mult_valid_o,
+    // output logic mult_valid_o,
     // FPU FU is ready - EX_STAGE
     input logic fpu_ready_i,
     // FPU FU will perform a writeback in the next cycle - EX_STAGE
@@ -162,11 +164,13 @@ module issue_read_operands
   logic [CVA6Cfg.NrIssuePorts-1:0] alu_valid_n, alu_valid_q;
   logic [CVA6Cfg.NrIssuePorts-1:0] aes_valid_n, aes_valid_q;
   logic [CVA6Cfg.NrIssuePorts-1:0] mult_valid_n, mult_valid_q;
+  // logic mult_valid_n, mult_valid_q;
   logic [CVA6Cfg.NrIssuePorts-1:0] fpu_valid_n, fpu_valid_q;
   logic [1:0] fpu_fmt_n, fpu_fmt_q;
   logic [2:0] fpu_rm_n, fpu_rm_q;
   logic [CVA6Cfg.NrIssuePorts-1:0] alu2_valid_n, alu2_valid_q;
   logic [CVA6Cfg.NrIssuePorts-1:0] lsu_valid_n, lsu_valid_q;
+  // logic lsu_valid_n, lsu_valid_q;
   logic [CVA6Cfg.NrIssuePorts-1:0] csr_valid_n, csr_valid_q;
   logic [CVA6Cfg.NrIssuePorts-1:0] branch_valid_n, branch_valid_q;
   logic [CVA6Cfg.NrIssuePorts-1:0] cvxif_valid_n, cvxif_valid_q;
@@ -762,9 +766,11 @@ module issue_read_operands
           end
           MULT: begin
             mult_valid_n[i] = 1'b1;
+            // mult_valid_n = 1'b1;
           end
           LOAD, STORE: begin
             lsu_valid_n[i] = 1'b1;
+            // lsu_valid_n = 1'b1;
           end
           CSR: begin
             csr_valid_n[i] = 1'b1;

@@ -35,6 +35,7 @@ module controller
     output logic flush_id_o,
     // Flush EX stage - EX_STAGE
     output logic flush_ex_o,
+    output logic flush_re_order_buffer_o,
     // Flush branch predictors - FRONTEND
     output logic flush_bp_o,
     // Flush ICache - CACHE
@@ -100,6 +101,7 @@ module controller
     flush_unissued_instr_o = 1'b0;
     flush_id_o             = 1'b0;
     flush_ex_o             = 1'b0;
+    flush_re_order_buffer_o= 1'b0;
     flush_dcache           = 1'b0;
     flush_icache_o         = 1'b0;
     flush_tlb_o            = 1'b0;
@@ -127,6 +129,7 @@ module controller
       flush_unissued_instr_o = 1'b1;
       flush_id_o             = 1'b1;
       flush_ex_o             = 1'b1;
+      flush_re_order_buffer_o = 1'b1;
       // this is not needed in the case since we
       // have a write-through cache in this case
       if (CVA6Cfg.DcacheFlushOnFence) begin
@@ -144,6 +147,7 @@ module controller
       flush_unissued_instr_o = 1'b1;
       flush_id_o             = 1'b1;
       flush_ex_o             = 1'b1;
+      flush_re_order_buffer_o = 1'b1;
       flush_icache_o         = 1'b1;
       // this is not needed in the case since we
       // have a write-through cache in this case
@@ -179,6 +183,7 @@ module controller
       flush_unissued_instr_o = 1'b1;
       flush_id_o             = 1'b1;
       flush_ex_o             = 1'b1;
+      flush_re_order_buffer_o = 1'b1;
 
       if (CVA6Cfg.RVH && v_i) flush_tlb_vvma_o = 1'b1;
       else flush_tlb_o = 1'b1;
@@ -220,12 +225,14 @@ module controller
       flush_unissued_instr_o = 1'b1;
       flush_id_o             = 1'b1;
       flush_ex_o             = 1'b1;
+      flush_re_order_buffer_o = 1'b1;
     end else if (CVA6Cfg.RVA && flush_commit_i) begin
       set_pc_commit_o        = 1'b1;
       flush_if_o             = 1'b1;
       flush_unissued_instr_o = 1'b1;
       flush_id_o             = 1'b1;
       flush_ex_o             = 1'b1;
+      flush_re_order_buffer_o = 1'b1;
     end
 
     // ---------------------------------
@@ -240,6 +247,7 @@ module controller
       flush_unissued_instr_o = 1'b1;
       flush_id_o             = 1'b1;
       flush_ex_o             = 1'b1;
+      flush_re_order_buffer_o = 1'b1;
       // this potentially reduces performance, but is needed
       // to suppress speculative fetches to virtual memory from
       // machine mode. TODO: remove when PMA checkers have been

@@ -91,7 +91,7 @@ module frontend
   };
 
   // Instruction Cache Registers, from I$
-  logic                            [    CVA6Cfg.FETCH_WIDTH-1:0] icache_data_q;
+  logic                            [    CVA6Cfg.FETCH_WIDTH-1:0] icache_data_q, i_cache_data_instr_queue_q;
   logic                                                          icache_valid_q;
   ariane_pkg::frontend_exception_t                               icache_ex_valid_q;
   logic                            [           CVA6Cfg.VLEN-1:0] icache_vaddr_q;
@@ -167,6 +167,7 @@ module frontend
       .serving_unaligned_o(serving_unaligned),
       .address_i          (icache_vaddr_q),
       .data_i             (icache_data_q),
+      .data_queue_i       (i_cache_data_instr_queue_q),
       .valid_o            (instruction_valid),
       .addr_o             (addr),
       .instr_o            (instr)
@@ -424,6 +425,7 @@ module frontend
       npc_q             <= '0;
       speculative_q     <= '0;
       icache_data_q     <= '0;
+      i_cache_data_instr_queue_q <= '0;
       icache_valid_q    <= 1'b0;
       icache_vaddr_q    <= 'b0;
       icache_gpaddr_q   <= 'b0;
@@ -439,6 +441,7 @@ module frontend
       icache_valid_q <= icache_dreq_i.valid;
       if (icache_dreq_i.valid) begin
         icache_data_q  <= icache_data;
+        i_cache_data_instr_queue_q <= icache_data;
         icache_vaddr_q <= icache_dreq_i.vaddr;
         if (CVA6Cfg.RVH) begin
           icache_gpaddr_q <= icache_dreq_i.ex.tval2[CVA6Cfg.GPLEN-1:0];

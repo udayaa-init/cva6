@@ -452,6 +452,7 @@ module cva6
   logic resolve_branch_ex_id;
   // LSU
   logic [CVA6Cfg.NrIssuePorts-1:0] lsu_valid_id_ex;
+  //logic lsu_valid_id_ex;
   logic lsu_ready_ex_id;
 
   logic [CVA6Cfg.TRANS_ID_BITS-1:0] load_trans_id_ex_id;
@@ -465,6 +466,7 @@ module cva6
   exception_t store_exception_ex_id;
   // MULT
   logic [CVA6Cfg.NrIssuePorts-1:0] mult_valid_id_ex;
+  // logic  mult_valid_id_ex;
   // FPU
   logic fpu_ready_ex_id;
   logic [CVA6Cfg.NrIssuePorts-1:0] fpu_valid_id_ex;
@@ -611,6 +613,7 @@ module cva6
   // --------------
   // CTRL <-> *
   // --------------
+  logic [CVA6Cfg.NR_SB_ENTRIES-1:0] rob_ics_flush_ics_transID_structure;
   logic set_pc_ctrl_pcgen;
   logic flush_csr_ctrl;
   logic flush_unissued_instr_ctrl_id;
@@ -618,6 +621,7 @@ module cva6
   logic flush_ctrl_id;
   logic flush_ctrl_ex;
   logic flush_ctrl_bp;
+  logic flush_ctrl_re_order_buffer;
   logic flush_tlb_ctrl_ex;
   logic flush_tlb_vvma_ctrl_ex;
   logic flush_tlb_gvma_ctrl_ex;
@@ -834,6 +838,7 @@ module cva6
     $error("X-interface and accelerator port cannot be enabled at the same time.");
   end
 
+  scoreboard_entry_t [CVA6Cfg.NrIssuePorts-1:0] issue_instr_iss_rob_o;
   // ---------
   // Issue
   // ---------
@@ -927,7 +932,9 @@ module cva6
       .wdata_i              (wdata_commit_id),
       .we_gpr_i             (we_gpr_commit_id),
       .we_fpr_i             (we_fpr_commit_id),
-      .commit_instr_o       (commit_instr_id_commit),
+      // .commit_instr_o       (commit_instr_id_commit),
+      .flush_sbe_i          (rob_ics_flush_ics_transID_structure),
+      .issue_instr_rob_o(issue_instr_iss_rob_o),
       .commit_drop_o        (commit_drop_id_commit),
       .commit_ack_i         (commit_ack_commit_id),
       // Performance Counters
@@ -1088,6 +1095,37 @@ module cva6
       .rvfi_lsu_ctrl_o         (rvfi_lsu_ctrl),
       .rvfi_mem_paddr_o        (rvfi_mem_paddr)
   );
+
+  
+  reorder_buffer #(
+      .CVA6Cfg(CVA6Cfg),
+      .exception_t(exception_t),
+      .scoreboard_entry_t(scoreboard_entry_t),
+      .bp_resolve_t(bp_resolve_t)
+  ) re_order_buffer_i (
+
+  .clk_i,    // Clock
+  .rst_ni,   // Asynchronous reset active low
+  .flush_i (flush_ctrl_re_order_buffer),  // flush whole re-order_buffer
+
+  .flush_misbranch_instr_i(flush_unissued_instr_ctrl_id),
+
+  .flush_ics_transID_structure_o (rob_ics_flush_ics_transID_structure), // and review if we can simplify
+  .issue_instr_i(issue_instr_iss_rob_o),
+  // .issued_instr_valid_i (ics_rob_sample_q), // the rob sample an instruction when this signal is high  
+  // .issued_instr_trans_id_i(issued_instr_trans_id_q),      // trans id of the instruction (position in the rob)
+  // .commit_trans_id_o (commit_instr_trid_rob_commit),
+  .commit_instr_o (commit_instr_id_commit),
+  // .commit_drop_o        (commit_drop_id_commit),
+  .commit_ack_i (commit_ack),
+  // write-back port
+  .trans_id_i                 ( trans_id_ex_id), // FPU not supported at moment
+  .wbdata_i                   ( wbdata_ex_id),
+  .ex_i                       ( ex_ex_ex_id),
+  .wt_valid_i                 ( wt_valid_ex_id), 
+  .branch_prediction_i    ( resolved_branch )
+  );
+
 
   // ---------
   // Commit
@@ -1299,6 +1337,7 @@ module cva6
       .flush_if_o            (flush_ctrl_if),
       .flush_unissued_instr_o(flush_unissued_instr_ctrl_id),
       .flush_id_o            (flush_ctrl_id),
+      .flush_re_order_buffer_o (flush_ctrl_re_order_buffer),
       .flush_ex_o            (flush_ctrl_ex),
       .flush_bp_o            (flush_ctrl_bp),
       .flush_icache_o        (icache_flush_ctrl_cache),

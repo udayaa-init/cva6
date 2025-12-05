@@ -87,10 +87,12 @@ module ex_stage
     input logic csr_commit_i,
     // MULT instruction is valid - ISSUE_STAGE
     input logic [CVA6Cfg.NrIssuePorts-1:0] mult_valid_i,
+    // input logic mult_valid_i,
     // LSU is ready - ISSUE_STAGE
     output logic lsu_ready_o,
     // LSU instruction is valid - ISSUE_STAGE
     input logic [CVA6Cfg.NrIssuePorts-1:0] lsu_valid_i,
+    // input logic lsu_valid_i,
     // Load result is valid - ISSUE_STAGE
     output logic load_valid_o,
     // Load result valid - ISSUE_STAGE
@@ -413,6 +415,8 @@ module ex_stage
         mult_data = fu_data_i[1];
       end
     end
+    // mult_data  = (fu_data_i[0].fu == MULT) ? fu_data_i[0] : {($bits(mult_data)){CVA6Cfg.SuperscalarEn}} & fu_data_i[1]; /// Udaya Todo
+
   end
 
   mult #(
@@ -423,6 +427,7 @@ module ex_stage
       .rst_ni,
       .flush_i,
       .mult_valid_i   (|mult_valid_i),
+      // .mult_valid_i   (mult_valid_i),
       .fu_data_i      (mult_data),
       .result_o       (mult_result),
       .mult_valid_o   (mult_valid),
@@ -519,6 +524,12 @@ module ex_stage
         lsu_tinst = tinst_i[1];
       end
     end
+
+
+    // lsu_data  = ((fu_data_i[0].fu == LOAD) || (fu_data_i[0].fu == STORE)) ? fu_data_i[0] : {($bits(lsu_data)){CVA6Cfg.SuperscalarEn}} & fu_data_i[1]; /// Udaya Todo
+    // lsu_tinst = ((fu_data_i[0].fu == LOAD) || (fu_data_i[0].fu == STORE)) ? tinst_i[0]: {($bits(lsu_data)){CVA6Cfg.SuperscalarEn}} & tinst_i[1];
+
+
   end
 
   load_store_unit #(

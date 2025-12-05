@@ -40,7 +40,7 @@ module scoreboard #(
     input  logic              [CVA6Cfg.TRANS_ID_BITS-1:0] x_id_i,
     // advertise instruction to commit stage, if commit_ack_i is asserted advance the commit pointer
     // Instructions to commit - COMMIT_STAGE
-    output scoreboard_entry_t [CVA6Cfg.NrCommitPorts-1:0] commit_instr_o,
+    // output scoreboard_entry_t [CVA6Cfg.NrCommitPorts-1:0] commit_instr_o,
     // Instruction is cancelled - COMMIT_STAGE
     output logic              [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o,
     // Commit acknowledge - COMMIT_STAGE
@@ -83,7 +83,7 @@ module scoreboard #(
     input logic x_we_i,
     // CVXIF destination register - ISSUE_STAGE
     input logic [4:0] x_rd_i,
-
+    input logic [CVA6Cfg.NR_SB_ENTRIES-1:0] flush_sbe_i,
     // Issue pointer - RVFI
     output logic [ CVA6Cfg.NrIssuePorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] rvfi_issue_pointer_o,
     // Commit pointer - RVFI
@@ -135,8 +135,8 @@ module scoreboard #(
   // output commit instruction directly
   always_comb begin : commit_ports
     for (int unsigned i = 0; i < CVA6Cfg.NrCommitPorts; i++) begin
-      commit_instr_o[i] = mem_q[commit_pointer_q[i]].sbe;
-      commit_instr_o[i].trans_id = commit_pointer_q[i];
+      // commit_instr_o[i] = mem_q[commit_pointer_q[i]].sbe;
+      // commit_instr_o[i].trans_id = commit_pointer_q[i];
       commit_drop_o[i] = mem_q[commit_pointer_q[i]].cancelled;
     end
   end
@@ -239,14 +239,21 @@ module scoreboard #(
     // Commit Port
     // ------------
     // we've got an acknowledge from commit
-    for (int i = 0; i < CVA6Cfg.NrCommitPorts; i++) begin
-      if (commit_ack_i[i]) begin
-        // this instruction is no longer in issue e.g.: it is considered finished
-        mem_n[commit_pointer_q[i]].issued    = 1'b0;
-        mem_n[commit_pointer_q[i]].cancelled = 1'b0;
-        mem_n[commit_pointer_q[i]].sbe.valid = 1'b0;
+    for(int i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
+      if(flush_sbe_i[i]) begin
+        mem_n[i].issued    = 1'b0;
+        mem_n[i].cancelled = 1'b0;
+        mem_n[i].sbe.valid = 1'b0;
       end
-    end
+    end //flush_sbe_i,
+    // for (int i = 0; i < CVA6Cfg.NrCommitPorts; i++) begin
+    //   if (commit_ack_i[i]) begin
+    //     // this instruction is no longer in issue e.g.: it is considered finished
+    //     mem_n[commit_pointer_q[i]].issued    = 1'b0;
+    //     mem_n[commit_pointer_q[i]].cancelled = 1'b0;
+    //     mem_n[commit_pointer_q[i]].sbe.valid = 1'b0;
+    //   end
+    // end
 
     // ------
     // Flush
@@ -324,14 +331,14 @@ module scoreboard #(
     else $fatal(1, "Scoreboard size needs to be a power of two.");
   end
   // assert that we never acknowledge a commit if the instruction is not valid
-  assert property (
-    @(posedge clk_i) disable iff (!rst_ni) commit_ack_i[0] |-> commit_instr_o[0].valid)
-  else $fatal(1, "Commit acknowledged but instruction is not valid");
-  if (CVA6Cfg.NrCommitPorts == 2) begin : gen_two_commit_ports
-    assert property (
-        @(posedge clk_i) disable iff (!rst_ni) commit_ack_i[1] |-> commit_instr_o[1].valid)
-    else $fatal(1, "Commit acknowledged but instruction is not valid");
-  end
+  // assert property (
+  //   @(posedge clk_i) disable iff (!rst_ni) commit_ack_i[0] |-> commit_instr_o[0].valid)
+  // else $fatal(1, "Commit acknowledged but instruction is not valid");
+  // if (CVA6Cfg.NrCommitPorts == 2) begin : gen_two_commit_ports
+  //   assert property (
+  //       @(posedge clk_i) disable iff (!rst_ni) commit_ack_i[1] |-> commit_instr_o[1].valid)
+  //   else $fatal(1, "Commit acknowledged but instruction is not valid");
+  // end
   // assert that we never give an issue ack signal if the instruction is not valid
   for (genvar i = 0; i < CVA6Cfg.NrIssuePorts; i++) begin
     assert property (

@@ -38,6 +38,7 @@ module instr_realign
     input logic [CVA6Cfg.VLEN-1:0] address_i,
     // 32-bit block - CACHE
     input logic [CVA6Cfg.FETCH_WIDTH-1:0] data_i,
+    input logic [CVA6Cfg.FETCH_WIDTH-1:0] data_queue_i,
     // instruction is valid - FRONTEND
     output logic [CVA6Cfg.INSTR_PER_FETCH-1:0] valid_o,
     // Instruction address - FRONTEND
@@ -70,7 +71,7 @@ module instr_realign
       unaligned_instr_d = data_i[31:16];
 
       valid_o[0] = valid_i;
-      instr_o[0] = unaligned_q ? {data_i[15:0], unaligned_instr_q} : data_i[31:0];
+      instr_o[0] = unaligned_q ? {data_queue_i[15:0], unaligned_instr_q} : data_queue_i[31:0];
       addr_o[0] = unaligned_q ? unaligned_address_q : address_i;
 
       if (CVA6Cfg.INSTR_PER_FETCH != 1) begin
@@ -89,7 +90,7 @@ module instr_realign
         if (instr_is_compressed[CVA6Cfg.INSTR_PER_FETCH-1] && CVA6Cfg.RVC) begin
           unaligned_d = 1'b0;
           valid_o[CVA6Cfg.INSTR_PER_FETCH-1] = valid_i;
-          instr_o[CVA6Cfg.INSTR_PER_FETCH-1] = {16'b0, data_i[31:16]};
+          instr_o[CVA6Cfg.INSTR_PER_FETCH-1] = {16'b0, data_queue_i[31:16]};
         end else begin
           // save the upper bits for next cycle
           unaligned_d = 1'b1;
@@ -149,14 +150,14 @@ module instr_realign
             // | * | C | C | C |   U   | -> aligned
             // Legend: C = compressed, I = 32 bit instruction, U = unaligned upper half
 
-            instr_o[0] = {data_i[15:0], unaligned_instr_q};
+            instr_o[0] = {data_queue_i[15:0], unaligned_instr_q};
             addr_o[0]  = unaligned_address_q;
 
-            instr_o[1] = data_i[47:16];
+            instr_o[1] = data_queue_i[47:16];
             addr_o[1]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b010};
 
             if (instr_is_compressed[1]) begin
-              instr_o[2] = data_i[63:32];
+              instr_o[2] = data_queue_i[63:32];
               addr_o[2]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b100};
               valid_o[2] = valid_i;
 
@@ -184,11 +185,11 @@ module instr_realign
               end
             end
           end else begin
-            instr_o[0] = data_i[31:0];
+            instr_o[0] = data_queue_i[31:0];
             addr_o[0]  = address_i;
 
             if (instr_is_compressed[0]) begin
-              instr_o[1] = data_i[47:16];
+              instr_o[1] = data_queue_i[47:16];
               addr_o[1]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b010};
 
               //     64  48  32  16  0
@@ -199,7 +200,7 @@ module instr_realign
               // |   I   | C | C | C | -> again unaligned
               // | * | C | C | C | C | -> aligned
               if (instr_is_compressed[1]) begin
-                instr_o[2] = data_i[63:32];
+                instr_o[2] = data_queue_i[63:32];
                 addr_o[2]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b100};
                 valid_o[2] = valid_i;
 
@@ -230,7 +231,7 @@ module instr_realign
               // |   I   | C |   I   |
               // | * | C | C |   I   |
               // | * |   I   |   I   |
-              instr_o[1] = data_i[63:32];
+              instr_o[1] = data_queue_i[63:32];
               addr_o[1]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b100};
 
               instr_o[2] = instr_o[3];
@@ -261,15 +262,15 @@ module instr_realign
           // | * | C | C | C | -> aligned
           //   000 110 100 010 <- unaligned address
 
-          instr_o[0] = data_i[31:0];
+          instr_o[0] = data_queue_i[31:0];
           addr_o[0]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b010};
           valid_o[0] = valid_i;
 
-          instr_o[2] = data_i[63:32];
+          instr_o[2] = data_queue_i[63:32];
           addr_o[2]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b110};
 
           if (instr_is_compressed[0]) begin
-            instr_o[1] = data_i[47:16];
+            instr_o[1] = data_queue_i[47:16];
             addr_o[1]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b100};
             valid_o[1] = valid_i;
 
@@ -303,11 +304,11 @@ module instr_realign
           // |   *   |   I   | <- aligned
           //      1000 110 100 <- unaligned address
 
-          instr_o[0] = data_i[31:0];
+          instr_o[0] = data_queue_i[31:0];
           addr_o[0]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b100};
           valid_o[0] = valid_i;
 
-          instr_o[1] = data_i[47:16];
+          instr_o[1] = data_queue_i[47:16];
           addr_o[1]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b110};
 
           if (instr_is_compressed[0]) begin
@@ -329,7 +330,7 @@ module instr_realign
           // |     *     | C | <- aligned
           //          1000 110 <- unaligned address
 
-          instr_o[0] = data_i[31:0];
+          instr_o[0] = data_queue_i[31:0];
           addr_o[0]  = {address_i[CVA6Cfg.VLEN-1:3], 3'b110};
 
           if (instr_is_compressed[0]) begin
