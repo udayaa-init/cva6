@@ -924,6 +924,8 @@ def load_config(args, cwd):
     elif base == "rv32ima":
       args.mabi = "ilp32"
       args.isa  = "rv32ima"
+    elif base == "cv32a6_ima_sv32_fpga_diff_config" or base == "cv32a6_ima_sv32_fpga":
+      args.mabi = "ilp32f"
     elif base == "rv32gc":
       args.mabi = "ilp32f"
       args.isa  = "rv32gc"
