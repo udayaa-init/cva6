@@ -87,7 +87,9 @@ module scoreboard #(
     // Issue pointer - RVFI
     output logic [ CVA6Cfg.NrIssuePorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] rvfi_issue_pointer_o,
     // Commit pointer - RVFI
-    output logic [CVA6Cfg.NrCommitPorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] rvfi_commit_pointer_o
+    output logic [CVA6Cfg.NrCommitPorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] rvfi_commit_pointer_o,
+
+    output logic [ CVA6Cfg.NrIssuePorts-1:0] rob_instr_valid_o 
 );
 
   // this is the FIFO struct of the issue queue
@@ -131,6 +133,7 @@ module scoreboard #(
   end
 
   assign sb_full_o = issue_full[0];
+  assign rob_instr_valid_o = decoded_instr_valid_i & decoded_instr_ack_o;
 
   // output commit instruction directly
   always_comb begin : commit_ports

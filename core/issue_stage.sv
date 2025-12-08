@@ -176,7 +176,8 @@ module issue_stage
     // Original instruction bits for AES
     output logic [5:0] orig_instr_aes_bits,
 
-    output scoreboard_entry_t [CVA6Cfg.NrIssuePorts-1:0] issue_instr_rob_o
+    output scoreboard_entry_t [CVA6Cfg.NrIssuePorts-1:0] issue_instr_rob_o,
+    output logic [ CVA6Cfg.NrIssuePorts-1:0] rob_instr_valid_o 
 );
   // ---------------------------------------------------
   // Scoreboard (SB) <-> Issue and Read Operands (IRO)
@@ -225,6 +226,7 @@ module issue_stage
       .commit_drop_o,
       .commit_ack_i,
       .decoded_instr_i         (decoded_instr_i),
+      .rob_instr_valid_o,
       .orig_instr_i,
       .flush_sbe_i,
       .decoded_instr_valid_i   (decoded_instr_valid_i),

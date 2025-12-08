@@ -32,7 +32,8 @@ module reorder_buffer #(
     input logic [CVA6Cfg.NrWbPorts-1:0][CVA6Cfg.XLEN-1:0]                           wbdata_i,    // write data in
     input exception_t [CVA6Cfg.NrWbPorts-1:0]               ex_i,        // exception from a functional unit (e.g.: ld/st exception)
     input logic [CVA6Cfg.NrWbPorts-1:0]                                 wt_valid_i,   // data in is valid
-    input bp_resolve_t branch_prediction_i 
+    input bp_resolve_t branch_prediction_i ,
+    input logic [ CVA6Cfg.NrIssuePorts-1:0] issue_instr_valid_i 
     //TODO the commit instruction to the scoreboard, as it needs to be removed/invalidated in the SCB
 );
 
@@ -75,7 +76,7 @@ assign flush_ics_transID_structure_o = flush_ics_transID_structure;
     rob_mem_n = rob_mem_q;
     flush_ics_transID_structure = '0;
     for(int unsigned i = 0 ;  i < CVA6Cfg.NrIssuePorts ; i++) begin
-        if(/*issue_instr_valid_i[i] &*/ ~flush_misbranch_instr_i) begin
+        if(issue_instr_valid_i[i] & ~flush_misbranch_instr_i) begin
             rob_mem_n[issue_instr_i[i].trans_id].issued = 1;
             rob_mem_n[issue_instr_i[i].trans_id].rob_e = issue_instr_i[i];
             // rob_mem_n[issue_instr_i[i].trans_id].is_rd_fpr_flag =issue_instr_i[i].is_rd_fpr;

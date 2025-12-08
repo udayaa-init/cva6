@@ -839,6 +839,7 @@ module cva6
   end
 
   scoreboard_entry_t [CVA6Cfg.NrIssuePorts-1:0] issue_instr_iss_rob_o;
+  logic [CVA6Cfg.NrIssuePorts-1:0] issue_instr_val;
   // ---------
   // Issue
   // ---------
@@ -927,6 +928,7 @@ module cva6
       .wt_valid_i              (wt_valid_ex_id),
       .x_we_i                  (x_we_ex_id),
       .x_rd_i                  (x_rd_ex_id),
+      .rob_instr_valid_o (issue_instr_val),
 
       .waddr_i              (waddr_commit_id),
       .wdata_i              (wdata_commit_id),
@@ -1123,7 +1125,8 @@ module cva6
   .wbdata_i                   ( wbdata_ex_id),
   .ex_i                       ( ex_ex_ex_id),
   .wt_valid_i                 ( wt_valid_ex_id), 
-  .branch_prediction_i    ( resolved_branch )
+  .branch_prediction_i    ( resolved_branch ),
+  .issue_instr_valid_i(issue_instr_val)
   );
 
 
