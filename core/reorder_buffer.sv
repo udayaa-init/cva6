@@ -38,7 +38,9 @@ module reorder_buffer #(
     input logic [ CVA6Cfg.NrIssuePorts-1:0] issue_instr_valid_i ,
     output forwarding_t fwd_o,
     input [CVA6Cfg.NrIssuePorts:0][CVA6Cfg.TRANS_ID_BITS-1:0] issue_pointer_i,
-    output logic              [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o
+    output logic              [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o,
+    // Commit pointer - RVFI
+    output logic [CVA6Cfg.NrCommitPorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] rvfi_commit_pointer_o
     //TODO the commit instruction to the scoreboard, as it needs to be removed/invalidated in the SCB
 );
 
@@ -70,6 +72,7 @@ end
 
 assign flush_ics_transID_structure_o = flush_ics_transID_structure; 
 assign bmiss = branch_prediction_i.valid && branch_prediction_i.is_mispredict;
+assign rvfi_commit_pointer_o = commit_pointer_q;
   assign after_flu_wb = trans_id_i[ariane_pkg::FLU_WB] + 'd1;
 for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
     assign still_issued[i] = rob_mem_q[i].issued & ~rob_mem_q[i].cancelled;

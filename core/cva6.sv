@@ -953,7 +953,7 @@ module cva6
       .stall_issue_o        (stall_issue),
       //RVFI
       .rvfi_issue_pointer_o (rvfi_issue_pointer),
-      .rvfi_commit_pointer_o(rvfi_commit_pointer),
+      // .rvfi_commit_pointer_o(rvfi_commit_pointer),
       .rvfi_rs1_o           (rvfi_rs1),
       .rvfi_rs2_o           (rvfi_rs2),
       .orig_instr_aes_bits  (orig_instr_aes),
@@ -1144,7 +1144,8 @@ module cva6
   .issue_instr_valid_i(issue_instr_val),
   .fwd_o              (fwd_rob_issue),
   .issue_pointer_i    (issue_ptr),
-  .commit_drop_o      (commit_drop_id_commit)
+  .commit_drop_o      (commit_drop_id_commit),
+  .rvfi_commit_pointer_o(rvfi_commit_pointer)
   );
 
 
