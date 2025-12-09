@@ -27,7 +27,8 @@ module issue_stage
     parameter type x_issue_req_t = logic,
     parameter type x_issue_resp_t = logic,
     parameter type x_register_t = logic,
-    parameter type x_commit_t = logic
+    parameter type x_commit_t = logic,
+    parameter type forwarding_t = logic
 ) (
     // Subsystem Clock - SUBSYSTEM
     input logic clk_i,
@@ -160,7 +161,7 @@ module issue_stage
     // Instructions to commit - COMMIT_STAGE
     // output scoreboard_entry_t [CVA6Cfg.NrCommitPorts-1:0] commit_instr_o,
     // Instruction is cancelled - COMMIT_STAGE
-    output logic [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o,
+    // output logic [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o,
     // Commit acknowledge - COMMIT_STAGE
     input logic [CVA6Cfg.NrCommitPorts-1:0] commit_ack_i,
     // Issue stall - PERF_COUNTERS
@@ -177,20 +178,22 @@ module issue_stage
     output logic [5:0] orig_instr_aes_bits,
 
     output scoreboard_entry_t [CVA6Cfg.NrIssuePorts-1:0] issue_instr_rob_o,
-    output logic [ CVA6Cfg.NrIssuePorts-1:0] rob_instr_valid_o 
+    output logic [ CVA6Cfg.NrIssuePorts-1:0] rob_instr_valid_o ,
+    input forwarding_t                                        fwd,
+    output [CVA6Cfg.NrIssuePorts:0][CVA6Cfg.TRANS_ID_BITS-1:0] issue_ptr_o
 );
   // ---------------------------------------------------
   // Scoreboard (SB) <-> Issue and Read Operands (IRO)
   // ---------------------------------------------------
   typedef logic [(CVA6Cfg.NrRgprPorts == 3 ? CVA6Cfg.XLEN : CVA6Cfg.FLen)-1:0] rs3_len_t;
-  typedef struct packed {
-    logic [CVA6Cfg.NR_SB_ENTRIES-1:0] still_issued;
-    logic [CVA6Cfg.TRANS_ID_BITS-1:0] issue_pointer;
-    writeback_t [CVA6Cfg.NrWbPorts-1:0] wb;
-    scoreboard_entry_t [CVA6Cfg.NR_SB_ENTRIES-1:0] sbe;
-  } forwarding_t;
+  // typedef struct packed {
+  //   logic [CVA6Cfg.NR_SB_ENTRIES-1:0] still_issued;
+  //   logic [CVA6Cfg.TRANS_ID_BITS-1:0] issue_pointer;
+  //   writeback_t [CVA6Cfg.NrWbPorts-1:0] wb;
+  //   scoreboard_entry_t [CVA6Cfg.NR_SB_ENTRIES-1:0] sbe;
+  // } forwarding_t;
 
-  forwarding_t                                        fwd;
+  
   scoreboard_entry_t [CVA6Cfg.NrIssuePorts-1:0]       issue_instr_sb_iro;
   logic              [CVA6Cfg.NrIssuePorts-1:0][31:0] orig_instr_sb_iro;
   logic              [CVA6Cfg.NrIssuePorts-1:0]       issue_instr_valid_sb_iro;
@@ -223,7 +226,7 @@ module issue_stage
       .x_issue_writeback_i     (x_issue_writeback_iro_sb),
       .x_id_i                  (x_id_iro_sb),
       // .commit_instr_o,
-      .commit_drop_o,
+    //   .commit_drop_o,
       .commit_ack_i,
       .decoded_instr_i         (decoded_instr_i),
       .rob_instr_valid_o,
@@ -235,7 +238,7 @@ module issue_stage
       .orig_instr_o            (orig_instr_sb_iro),
       .issue_instr_valid_o     (issue_instr_valid_sb_iro),
       .issue_ack_i             (issue_ack_iro_sb),
-      .fwd_o                   (fwd),
+    //   .fwd_o                   (fwd),
       .resolved_branch_i       (resolved_branch_i),
       .trans_id_i              (trans_id_i),
       .wbdata_i                (wbdata_i),
@@ -244,7 +247,8 @@ module issue_stage
       .x_we_i,
       .x_rd_i,
       .rvfi_issue_pointer_o,
-      .rvfi_commit_pointer_o
+      .rvfi_commit_pointer_o,
+      .issue_ptr_o
   );
 
   // ---------------------------------------------------------

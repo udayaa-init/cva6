@@ -42,7 +42,7 @@ module scoreboard #(
     // Instructions to commit - COMMIT_STAGE
     // output scoreboard_entry_t [CVA6Cfg.NrCommitPorts-1:0] commit_instr_o,
     // Instruction is cancelled - COMMIT_STAGE
-    output logic              [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o,
+    // output logic              [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o,
     // Commit acknowledge - COMMIT_STAGE
     input  logic              [CVA6Cfg.NrCommitPorts-1:0] commit_ack_i,
 
@@ -67,7 +67,8 @@ module scoreboard #(
     // Issue stage acknowledge - ISSUE_READ_OPERANDS
     input  logic              [CVA6Cfg.NrIssuePorts-1:0]       issue_ack_i,
     // Forwarding - ISSUE_READ_OPERANDS
-    output forwarding_t                                        fwd_o,
+    // output [CVA6Cfg.TRANS_ID_BITS-1:0]         fwd_issue_pointer_o,
+    output [CVA6Cfg.NrIssuePorts:0][CVA6Cfg.TRANS_ID_BITS-1:0] issue_ptr_o,
 
     // Result from branch unit - EX_STAGE
     input bp_resolve_t resolved_branch_i,
@@ -140,7 +141,7 @@ module scoreboard #(
     for (int unsigned i = 0; i < CVA6Cfg.NrCommitPorts; i++) begin
       // commit_instr_o[i] = mem_q[commit_pointer_q[i]].sbe;
       // commit_instr_o[i].trans_id = commit_pointer_q[i];
-      commit_drop_o[i] = mem_q[commit_pointer_q[i]].cancelled;
+      // commit_drop_o[i] = mem_q[commit_pointer_q[i]].cancelled;
     end
   end
 
@@ -148,7 +149,7 @@ module scoreboard #(
   for (genvar i = 0; i < CVA6Cfg.NrIssuePorts; i++) begin
     assign issue_pointer[i+1] = issue_pointer[i] + 'd1;
   end
-
+  assign issue_ptr_o = issue_pointer;
   // an instruction is ready for issue if we have place in the issue FIFO and the decoder says it is valid
   always_comb begin
     issue_instr_o = decoded_instr_i;
@@ -187,45 +188,45 @@ module scoreboard #(
     // ------------
     // FU NONE
     // ------------
-    for (int unsigned i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
-      // The FU is NONE -> this instruction is valid immediately
-      if (mem_q[i].sbe.fu == ariane_pkg::NONE && mem_q[i].issued) mem_n[i].sbe.valid = 1'b1;
-    end
+    // for (int unsigned i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
+    //   // The FU is NONE -> this instruction is valid immediately
+    //   if (mem_q[i].sbe.fu == ariane_pkg::NONE && mem_q[i].issued) mem_n[i].sbe.valid = 1'b1;
+    // end
 
     // ------------
     // Write Back
     // ------------
-    for (int unsigned i = 0; i < CVA6Cfg.NrWbPorts; i++) begin
-      // check if this instruction was issued (e.g.: it could happen after a flush that there is still
-      // something in the pipeline e.g. an incomplete memory operation)
-      if (wt_valid_i[i] && mem_q[trans_id_i[i]].issued) begin
-        if (mem_q[trans_id_i[i]].sbe.is_double_rd_macro_instr && mem_q[trans_id_i[i]].sbe.is_macro_instr) begin
-          if (mem_q[trans_id_i[i]].sbe.is_last_macro_instr) begin
-            mem_n[trans_id_i[i]].sbe.valid = 1'b1;
-            mem_n[8'(trans_id_i[i])-1].sbe.valid = 1'b1;
-          end else begin
-            mem_n[trans_id_i[i]].sbe.valid = 1'b0;
-          end
-        end else begin
-          mem_n[trans_id_i[i]].sbe.valid = 1'b1;
-        end
-        mem_n[trans_id_i[i]].sbe.result = wbdata_i[i];
-        // save the target address of a branch (needed for debug in commit stage)
-        if (CVA6Cfg.DebugEn) begin
-          mem_n[trans_id_i[i]].sbe.bp.predict_address = resolved_branch_i.target_address;
-        end
-        if (mem_n[trans_id_i[i]].sbe.fu == ariane_pkg::CVXIF) begin
-          if (x_we_i) mem_n[trans_id_i[i]].sbe.rd = x_rd_i;
-          else mem_n[trans_id_i[i]].sbe.rd = 5'b0;
-        end
-        // write the exception back if it is valid
-        if (ex_i[i].valid) mem_n[trans_id_i[i]].sbe.ex = ex_i[i];
-        // write the fflags back from the FPU (exception valid is never set), leave tval intact
-        else if(CVA6Cfg.FpPresent && (mem_q[trans_id_i[i]].sbe.fu == ariane_pkg::FPU || mem_q[trans_id_i[i]].sbe.fu == ariane_pkg::FPU_VEC)) begin
-          mem_n[trans_id_i[i]].sbe.ex.cause = ex_i[i].cause;
-        end
-      end
-    end
+    // for (int unsigned i = 0; i < CVA6Cfg.NrWbPorts; i++) begin
+    //   // check if this instruction was issued (e.g.: it could happen after a flush that there is still
+    //   // something in the pipeline e.g. an incomplete memory operation)
+    //   if (wt_valid_i[i] && mem_q[trans_id_i[i]].issued) begin
+    //     if (mem_q[trans_id_i[i]].sbe.is_double_rd_macro_instr && mem_q[trans_id_i[i]].sbe.is_macro_instr) begin
+    //       if (mem_q[trans_id_i[i]].sbe.is_last_macro_instr) begin
+    //         mem_n[trans_id_i[i]].sbe.valid = 1'b1;
+    //         mem_n[8'(trans_id_i[i])-1].sbe.valid = 1'b1;
+    //       end else begin
+    //         mem_n[trans_id_i[i]].sbe.valid = 1'b0;
+    //       end
+    //     end else begin
+    //       mem_n[trans_id_i[i]].sbe.valid = 1'b1;
+    //     end
+    //     mem_n[trans_id_i[i]].sbe.result = wbdata_i[i];
+    //     // save the target address of a branch (needed for debug in commit stage)
+    //     if (CVA6Cfg.DebugEn) begin
+    //       mem_n[trans_id_i[i]].sbe.bp.predict_address = resolved_branch_i.target_address;
+    //     end
+    //     if (mem_n[trans_id_i[i]].sbe.fu == ariane_pkg::CVXIF) begin
+    //       if (x_we_i) mem_n[trans_id_i[i]].sbe.rd = x_rd_i;
+    //       else mem_n[trans_id_i[i]].sbe.rd = 5'b0;
+    //     end
+    //     // write the exception back if it is valid
+    //     if (ex_i[i].valid) mem_n[trans_id_i[i]].sbe.ex = ex_i[i];
+    //     // write the fflags back from the FPU (exception valid is never set), leave tval intact
+    //     else if(CVA6Cfg.FpPresent && (mem_q[trans_id_i[i]].sbe.fu == ariane_pkg::FPU || mem_q[trans_id_i[i]].sbe.fu == ariane_pkg::FPU_VEC)) begin
+    //       mem_n[trans_id_i[i]].sbe.ex.cause = ex_i[i].cause;
+    //     end
+    //   end
+    // end
 
     // ------------
     // Cancel
@@ -303,12 +304,13 @@ module scoreboard #(
     assign wb[i].trans_id = trans_id_i[i];
   end
 
-  assign fwd_o.still_issued = still_issued;
-  assign fwd_o.issue_pointer = issue_pointer;
-  assign fwd_o.wb = wb;
-  for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
-    assign fwd_o.sbe[i] = mem_q[i].sbe;
-  end
+  // assign fwd_issue_pointer_o = issue_pointer;
+  // assign fwd_o.still_issued = still_issued;
+  // assign fwd_o.issue_pointer = issue_pointer;
+  // assign fwd_o.wb = wb;
+  // for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
+  //   assign fwd_o.sbe[i] = mem_q[i].sbe;
+  // end
 
   // sequential process
   always_ff @(posedge clk_i or negedge rst_ni) begin : regs

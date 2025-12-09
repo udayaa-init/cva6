@@ -4,7 +4,9 @@ module reorder_buffer #(
     parameter config_pkg::cva6_cfg_t CVA6Cfg = config_pkg::cva6_cfg_empty,
     parameter type exception_t = logic,
     parameter type scoreboard_entry_t = logic,
-    parameter type bp_resolve_t = logic
+    parameter type bp_resolve_t = logic,
+    parameter type forwarding_t = logic,
+    parameter type writeback_t = logic
 ) (
     input logic clk_i,
     input logic rst_ni,
@@ -33,7 +35,10 @@ module reorder_buffer #(
     input exception_t [CVA6Cfg.NrWbPorts-1:0]               ex_i,        // exception from a functional unit (e.g.: ld/st exception)
     input logic [CVA6Cfg.NrWbPorts-1:0]                                 wt_valid_i,   // data in is valid
     input bp_resolve_t branch_prediction_i ,
-    input logic [ CVA6Cfg.NrIssuePorts-1:0] issue_instr_valid_i 
+    input logic [ CVA6Cfg.NrIssuePorts-1:0] issue_instr_valid_i ,
+    output forwarding_t fwd_o,
+    input [CVA6Cfg.NrIssuePorts:0][CVA6Cfg.TRANS_ID_BITS-1:0] issue_pointer_i,
+    output logic              [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o
     //TODO the commit instruction to the scoreboard, as it needs to be removed/invalidated in the SCB
 );
 
@@ -48,12 +53,14 @@ typedef struct packed {
 logic [$clog2(CVA6Cfg.NrCommitPorts):0] num_commit;
 logic [CVA6Cfg.NrCommitPorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] commit_pointer_n, commit_pointer_q;
 logic [CVA6Cfg.NR_SB_ENTRIES-1:0] flush_ics_transID_structure; 
-
-  if (CVA6Cfg.NrCommitPorts == 2) begin : gen_commit_ports
-    assign num_commit = commit_ack_i[1] + commit_ack_i[0];
-  end else begin : gen_one_commit_port
-    assign num_commit = commit_ack_i[0];
-  end
+logic [CVA6Cfg.NR_SB_ENTRIES-1:0] still_issued;
+logic bmiss;
+logic [CVA6Cfg.TRANS_ID_BITS-1:0] after_flu_wb;
+  // if (CVA6Cfg.NrCommitPorts == 2) begin : gen_commit_ports
+  //   assign num_commit = commit_ack_i[1] + commit_ack_i[0];
+  // end else begin : gen_one_commit_port
+  //   assign num_commit = commit_ack_i[0];
+  // end
 assign commit_pointer_n[0] = (flush_i) ? '0 : commit_pointer_q[0] + num_commit;
 
 // precompute offsets for commit slots
@@ -62,12 +69,17 @@ for (genvar k=1; k < CVA6Cfg.NrCommitPorts; k++) begin : gen_cnt_incr
 end
 
 assign flush_ics_transID_structure_o = flush_ics_transID_structure; 
+assign bmiss = branch_prediction_i.valid && branch_prediction_i.is_mispredict;
+  assign after_flu_wb = trans_id_i[ariane_pkg::FLU_WB] + 'd1;
+for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
+    assign still_issued[i] = rob_mem_q[i].issued & ~rob_mem_q[i].cancelled;
+  end
 
   always_comb begin : commit_ports
     for (int unsigned i = 0; i < CVA6Cfg.NrCommitPorts; i++) begin
       commit_instr_o[i] = rob_mem_q[commit_pointer_q[i]].rob_e;
-      commit_instr_o[i].valid = rob_mem_q[commit_pointer_q[i]].issued & rob_mem_q[commit_pointer_q[i]].rob_e.valid; 
-      // commit_drop_o[i] = rob_mem_q[commit_pointer_q[i]].cancelled;
+      // commit_instr_o[i].valid = rob_mem_q[commit_pointer_q[i]].issued & rob_mem_q[commit_pointer_q[i]].rob_e.valid; 
+      commit_drop_o[i] = rob_mem_q[commit_pointer_q[i]].cancelled;
     //   commit_trans_id_o[i] = commit_pointer_q[i];
     end
   end
@@ -103,9 +115,7 @@ assign flush_ics_transID_structure_o = flush_ics_transID_structure;
           rob_mem_n[trans_id_i[i]].rob_e.valid = 1'b1;
         end
 
-        // rob_mem_n[trans_id_i[i]].rob_e.valid = 1'b1;
         rob_mem_n[trans_id_i[i]].rob_e.result = wbdata_i[i];
-        // rob_mem_n[trans_id_i[i]].rob_e.bp.branch_address = branch_target_address_i;
         if (CVA6Cfg.DebugEn) begin
           rob_mem_n[trans_id_i[i]].rob_e.bp.predict_address = branch_prediction_i.target_address;
         end
@@ -143,6 +153,16 @@ assign flush_ics_transID_structure_o = flush_ics_transID_structure;
       end
     end
 
+    // ------------
+    // Cancel
+    // ------------
+    if (CVA6Cfg.SpeculativeSb) begin
+      if (bmiss) begin
+        if (after_flu_wb != issue_pointer_i[0]) begin
+          rob_mem_n[after_flu_wb].cancelled = 1'b1;
+        end
+      end
+    end
 
     // Flush
     // ------
@@ -159,13 +179,30 @@ assign flush_ics_transID_structure_o = flush_ics_transID_structure;
 
 
  end
+ writeback_t [CVA6Cfg.NrWbPorts-1:0] wb;
+  for (genvar i = 0; i < CVA6Cfg.NrWbPorts; i++) begin
+    assign wb[i].valid = wt_valid_i[i];
+    assign wb[i].data = wbdata_i[i];
+    assign wb[i].ex_valid = ex_i[i].valid;
+    assign wb[i].trans_id = trans_id_i[i];
+  end
+  assign fwd_o.issue_pointer = issue_pointer_i[0];
+  assign fwd_o.still_issued = still_issued;
+ assign fwd_o.wb = wb;
+  for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
+    assign fwd_o.sbe[i] = rob_mem_q[i].rob_e;
+  end
 
-// popcount #(
-//   .INPUT_WIDTH(CVA6Cfg.NrCommitPorts)
-// ) i_popcount (
-//   .data_i(commit_ack_i),
-//   .popcount_o(num_commit)
-// );
+  
+
+
+popcount #(
+  .INPUT_WIDTH(CVA6Cfg.NrCommitPorts)
+) i_popcount (
+  .data_i(commit_ack_i),
+  .popcount_o(num_commit)
+);
+
 
 
  always_ff @(posedge clk_i or negedge rst_ni) begin : regs

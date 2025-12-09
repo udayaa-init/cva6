@@ -843,6 +843,15 @@ module cva6
   // ---------
   // Issue
   // ---------
+  typedef struct packed {
+    logic [CVA6Cfg.NR_SB_ENTRIES-1:0] still_issued;
+    logic [CVA6Cfg.TRANS_ID_BITS-1:0] issue_pointer;
+    writeback_t [CVA6Cfg.NrWbPorts-1:0] wb;
+    scoreboard_entry_t [CVA6Cfg.NR_SB_ENTRIES-1:0] sbe;
+  } forwarding_t;
+  forwarding_t fwd_rob_issue;
+  logic [CVA6Cfg.NrIssuePorts:0][CVA6Cfg.TRANS_ID_BITS-1:0] issue_ptr;
+
   issue_stage #(
       .CVA6Cfg(CVA6Cfg),
       .bp_resolve_t(bp_resolve_t),
@@ -854,7 +863,8 @@ module cva6
       .x_issue_req_t(x_issue_req_t),
       .x_issue_resp_t(x_issue_resp_t),
       .x_register_t(x_register_t),
-      .x_commit_t(x_commit_t)
+      .x_commit_t(x_commit_t),
+      .forwarding_t(forwarding_t)
   ) issue_stage_i (
       .clk_i,
       .rst_ni,
@@ -937,7 +947,7 @@ module cva6
       // .commit_instr_o       (commit_instr_id_commit),
       .flush_sbe_i          (rob_ics_flush_ics_transID_structure),
       .issue_instr_rob_o(issue_instr_iss_rob_o),
-      .commit_drop_o        (commit_drop_id_commit),
+      // .commit_drop_o        (commit_drop_id_commit),
       .commit_ack_i         (commit_ack_commit_id),
       // Performance Counters
       .stall_issue_o        (stall_issue),
@@ -946,7 +956,10 @@ module cva6
       .rvfi_commit_pointer_o(rvfi_commit_pointer),
       .rvfi_rs1_o           (rvfi_rs1),
       .rvfi_rs2_o           (rvfi_rs2),
-      .orig_instr_aes_bits  (orig_instr_aes)
+      .orig_instr_aes_bits  (orig_instr_aes),
+
+      .fwd                  (fwd_rob_issue),
+      .issue_ptr_o          ( issue_ptr)
   );
 
   // ---------
@@ -1103,7 +1116,9 @@ module cva6
       .CVA6Cfg(CVA6Cfg),
       .exception_t(exception_t),
       .scoreboard_entry_t(scoreboard_entry_t),
-      .bp_resolve_t(bp_resolve_t)
+      .bp_resolve_t(bp_resolve_t),
+      .forwarding_t(forwarding_t),
+      .writeback_t(writeback_t)
   ) re_order_buffer_i (
 
   .clk_i,    // Clock
@@ -1126,7 +1141,10 @@ module cva6
   .ex_i                       ( ex_ex_ex_id),
   .wt_valid_i                 ( wt_valid_ex_id), 
   .branch_prediction_i    ( resolved_branch ),
-  .issue_instr_valid_i(issue_instr_val)
+  .issue_instr_valid_i(issue_instr_val),
+  .fwd_o              (fwd_rob_issue),
+  .issue_pointer_i    (issue_ptr),
+  .commit_drop_o      (commit_drop_id_commit)
   );
 
 
