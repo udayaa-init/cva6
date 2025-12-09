@@ -58,11 +58,11 @@ logic [CVA6Cfg.NR_SB_ENTRIES-1:0] flush_ics_transID_structure;
 logic [CVA6Cfg.NR_SB_ENTRIES-1:0] still_issued;
 logic bmiss;
 logic [CVA6Cfg.TRANS_ID_BITS-1:0] after_flu_wb;
-  // if (CVA6Cfg.NrCommitPorts == 2) begin : gen_commit_ports
-  //   assign num_commit = commit_ack_i[1] + commit_ack_i[0];
-  // end else begin : gen_one_commit_port
-  //   assign num_commit = commit_ack_i[0];
-  // end
+  if (CVA6Cfg.NrCommitPorts == 2) begin : gen_commit_ports
+    assign num_commit = commit_ack_i[1] + commit_ack_i[0];
+  end else begin : gen_one_commit_port
+    assign num_commit = commit_ack_i[0];
+  end
 assign commit_pointer_n[0] = (flush_i) ? '0 : commit_pointer_q[0] + num_commit;
 
 // precompute offsets for commit slots
@@ -199,12 +199,12 @@ for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
   
 
 
-popcount #(
-  .INPUT_WIDTH(CVA6Cfg.NrCommitPorts)
-) i_popcount (
-  .data_i(commit_ack_i),
-  .popcount_o(num_commit)
-);
+// popcount #(
+//   .INPUT_WIDTH(CVA6Cfg.NrCommitPorts)
+// ) i_popcount (
+//   .data_i(commit_ack_i),
+//   .popcount_o(num_commit)
+// );
 
 
 
