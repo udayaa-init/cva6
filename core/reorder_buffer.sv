@@ -170,7 +170,7 @@ for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
     // Flush
     // ------
     if (flush_i) begin
-      for (int unsigned i = 0; i < CVA6Cfg.NrCommitPorts; i++) begin
+      for (int unsigned i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
         // set all valid flags for all entries to zero
         rob_mem_n[i].issued       = 1'b0;
         rob_mem_n[i].rob_e.valid    = 1'b0;

@@ -138,7 +138,7 @@ package cva6_config_pkg;
       CachedRegionAddrBase: 1024'({64'h8000_0000}),
       CachedRegionLength: 1024'({64'h40000000}),
       MaxOutstandingStores: unsigned'(7),
-      DebugEn: bit'(1),
+      DebugEn: bit'(0),
       SDTRIG: bit'(0),
       Mcontrol6: bit'(0),
       Icount: bit'(0),
