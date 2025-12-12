@@ -245,7 +245,8 @@ module ex_stage
     // Information dedicated to RVFI - RVFI
     output [CVA6Cfg.PLEN-1:0] rvfi_mem_paddr_o,
     // Original instruction AES bits
-    input logic [5:0] orig_instr_aes_i
+    input logic [5:0] orig_instr_aes_i,
+    input  logic                                   flush_misbranch_instr_i
 );
 
   // -------------------------
@@ -287,7 +288,7 @@ module ex_stage
   logic csr_ready, mult_ready;
   logic [CVA6Cfg.TRANS_ID_BITS-1:0] mult_trans_id;
   logic mult_valid;
-
+  logic misbranch_detected_q , misbranch_detected_n;
   fu_data_t [CVA6Cfg.NrALUs-1:0] alu_data;
 
   logic [CVA6Cfg.NrIssuePorts-1:0] one_cycle_select;
@@ -296,14 +297,37 @@ module ex_stage
   fu_data_t one_cycle_data;
   logic [CVA6Cfg.VLEN-1:0] rs1_forwarding;
   logic [CVA6Cfg.VLEN-1:0] rs2_forwarding;
+
+  // This process monitors the resolved_branch_o.is_mispredict signal to discover if some 
+    // Branch was mispredicted, in that case it blocks the issue of the next instructions. 
+    // The controller will anyway flush all speculative instructions before to continue
+  always_comb 
+  begin 
+      
+      misbranch_detected_n = misbranch_detected_q; 
+
+      if (resolved_branch_o.is_mispredict)
+          misbranch_detected_n=1'b1; 
+      
+      if (flush_misbranch_instr_i|flush_i)
+          misbranch_detected_n=1'b0; 
+
+  end 
+  always_ff @ ( posedge clk_i or negedge rst_ni ) 
+    begin 
+        if (~rst_ni)
+            misbranch_detected_q <= 1'b0; 
+        else 
+            misbranch_detected_q <= misbranch_detected_n; 
+    end   
   always_comb begin
     // data silence operation
-    one_cycle_data = one_cycle_select[0] ? fu_data_i[0] : '0;
+    one_cycle_data =( one_cycle_select[0] & ~misbranch_detected_q) ? fu_data_i[0] : '0;
     rs1_forwarding = rs1_forwarding_i[0];
     rs2_forwarding = rs2_forwarding_i[0];
 
     if (CVA6Cfg.SuperscalarEn) begin
-      if (one_cycle_select[1]) begin
+      if (one_cycle_select[1] & ~misbranch_detected_q) begin
         one_cycle_data = fu_data_i[1];
         rs1_forwarding = rs1_forwarding_i[1];
         rs2_forwarding = rs2_forwarding_i[1];
@@ -354,7 +378,7 @@ module ex_stage
       .pc_i,
       .is_zcmt_i,
       .is_compressed_instr_i,
-      .branch_valid_i    (|branch_valid_i),
+      .branch_valid_i    (|branch_valid_i & ~misbranch_detected_q),
       .branch_comp_res_i (alu_branch_res),
       .branch_result_o   (branch_result),
       .branch_predict_i,
@@ -372,14 +396,14 @@ module ex_stage
       .rst_ni,
       .flush_i,
       .fu_data_i   (one_cycle_data),
-      .csr_valid_i (|csr_valid_i),
+      .csr_valid_i (|csr_valid_i & ~misbranch_detected_q),
       .csr_ready_o (csr_ready),
       .csr_result_o(csr_result),
       .csr_commit_i,
       .csr_addr_o
   );
 
-  assign flu_valid_o = |one_cycle_select | mult_valid;
+  assign flu_valid_o = |one_cycle_select | mult_valid & ~misbranch_detected_q;
 
   // result MUX
   always_comb begin
@@ -387,15 +411,15 @@ module ex_stage
     flu_result_o   = {{CVA6Cfg.XLEN - CVA6Cfg.VLEN{1'b0}}, branch_result};
     flu_trans_id_o = one_cycle_data.trans_id;
     // ALU result
-    if (|alu_valid_i) begin
+    if (|alu_valid_i & ~misbranch_detected_q) begin
       flu_result_o = alu_result[0];
       // CSR result
-    end else if (|csr_valid_i) begin
+    end else if (|csr_valid_i & ~misbranch_detected_q) begin
       flu_result_o = csr_result;
-    end else if (mult_valid) begin
+    end else if (mult_valid & ~misbranch_detected_q) begin
       flu_result_o   = mult_result;
       flu_trans_id_o = mult_trans_id;
-    end else if (|aes_valid_i) begin
+    end else if (|aes_valid_i & ~misbranch_detected_q) begin
       flu_result_o = aes_result;
     end
   end
@@ -426,7 +450,7 @@ module ex_stage
       .clk_i,
       .rst_ni,
       .flush_i,
-      .mult_valid_i   (|mult_valid_i),
+      .mult_valid_i   (|mult_valid_i & ~misbranch_detected_q),
       // .mult_valid_i   (mult_valid_i),
       .fu_data_i      (mult_data),
       .result_o       (mult_result),
@@ -515,11 +539,11 @@ module ex_stage
   fu_data_t lsu_data;
   logic [31:0] lsu_tinst;
   always_comb begin
-    lsu_data  = lsu_valid_i[0] ? fu_data_i[0] : '0;
+    lsu_data  = (lsu_valid_i[0] & ~misbranch_detected_q) ? fu_data_i[0] : '0;
     lsu_tinst = tinst_i[0];
 
     if (CVA6Cfg.SuperscalarEn) begin
-      if (lsu_valid_i[1]) begin
+      if (lsu_valid_i[1] & ~misbranch_detected_q) begin
         lsu_data  = fu_data_i[1];
         lsu_tinst = tinst_i[1];
       end
@@ -553,7 +577,7 @@ module ex_stage
       .no_st_pending_o,
       .fu_data_i             (lsu_data),
       .lsu_ready_o,
-      .lsu_valid_i           (|lsu_valid_i),
+      .lsu_valid_i           (|lsu_valid_i & ~misbranch_detected_q),
       .load_trans_id_o,
       .load_result_o,
       .load_valid_o,
@@ -701,7 +725,7 @@ module ex_stage
           vaddr_to_be_flushed  <= '0;
           gpaddr_to_be_flushed <= '0;
           // if the current instruction in EX_STAGE is a sfence.vma, in the next cycle no writes will happen
-        end else if ((~(current_instruction_is_sfence_vma || current_instruction_is_hfence_vvma || current_instruction_is_hfence_gvma)) && (~((fu_data_i[0].operation == SFENCE_VMA || fu_data_i[0].operation == HFENCE_VVMA || fu_data_i[0].operation == HFENCE_GVMA ) && |csr_valid_i))) begin
+        end else if ((~(current_instruction_is_sfence_vma || current_instruction_is_hfence_vvma || current_instruction_is_hfence_gvma)) && (~((fu_data_i[0].operation == SFENCE_VMA || fu_data_i[0].operation == HFENCE_VVMA || fu_data_i[0].operation == HFENCE_GVMA ) && |csr_valid_i & ~misbranch_detected_q))) begin
           vaddr_to_be_flushed  <= rs1_forwarding;
           gpaddr_to_be_flushed <= {2'b00, rs1_forwarding[CVA6Cfg.GPLEN-1:2]};
           asid_to_be_flushed   <= rs2_forwarding[CVA6Cfg.ASID_WIDTH-1:0];

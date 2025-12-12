@@ -371,9 +371,10 @@ module cva6
   riscv::priv_lvl_t                             priv_lvl;
   logic                                         v;
   exception_t                                   ex_commit;  // exception from commit stage
-  bp_resolve_t                                  resolved_branch;
-  logic             [         CVA6Cfg.VLEN-1:0] pc_commit;
-  logic                                         eret;
+  logic ex_valid_frnt;
+  bp_resolve_t                                  resolved_branch, resolved_branch_ctrl_frontend;
+  logic             [         CVA6Cfg.VLEN-1:0] pc_commit, pc_commit_frnt;
+  logic                                         eret, eret_ctrl_if;
   logic             [CVA6Cfg.NrCommitPorts-1:0] commit_ack;
   logic             [CVA6Cfg.NrCommitPorts-1:0] commit_macro_ack;
 
@@ -404,7 +405,7 @@ module cva6
   // PCGEN <-> CSR
   // --------------
   logic [CVA6Cfg.VLEN-1:0] trap_vector_base_commit_pcgen;
-  logic [CVA6Cfg.VLEN-1:0] epc_commit_pcgen;
+  logic [CVA6Cfg.VLEN-1:0] epc_commit_pcgen, epc_ctrl_pcgen;
   // --------------
   // IF <-> ID
   // --------------
@@ -617,6 +618,7 @@ module cva6
   logic set_pc_ctrl_pcgen;
   logic flush_csr_ctrl;
   logic flush_unissued_instr_ctrl_id;
+  logic flush_misbranch_instr_ctrl_several;
   logic flush_ctrl_if;
   logic flush_ctrl_id;
   logic flush_ctrl_ex;
@@ -635,7 +637,7 @@ module cva6
   logic halt_csr_ctrl;
   logic dcache_flush_ctrl_cache;
   logic dcache_flush_ack_cache_ctrl;
-  logic set_debug_pc;
+  logic set_debug_pc, set_debug_pc_ctrl_frontend;
   logic flush_commit;
   logic flush_acc;
 
@@ -689,13 +691,13 @@ module cva6
       .halt_i             (halt_ctrl),
       .halt_frontend_i    (halt_frontend),
       .set_pc_commit_i    (set_pc_ctrl_pcgen),
-      .pc_commit_i        (pc_commit),
-      .ex_valid_i         (ex_commit.valid),
-      .resolved_branch_i  (resolved_branch),
+      .pc_commit_i        (pc_commit_frnt),
+      .ex_valid_i         (ex_valid_frnt),
+      .resolved_branch_i  (resolved_branch_ctrl_frontend),
       .eret_i             (eret),
-      .epc_i              (epc_commit_pcgen),
+      .epc_i              (epc_ctrl_pcgen),
       .trap_vector_base_i (trap_vector_base_commit_pcgen),
-      .set_debug_pc_i     (set_debug_pc),
+      .set_debug_pc_i     (set_debug_pc_ctrl_frontend),
       .debug_mode_i       (debug_mode),
       .icache_dreq_o      (icache_dreq_if_cache),
       .icache_dreq_i      (icache_dreq_cache_if),
@@ -1108,7 +1110,8 @@ module cva6
       .pmpaddr_i               (pmpaddr),
       //RVFI
       .rvfi_lsu_ctrl_o         (rvfi_lsu_ctrl),
-      .rvfi_mem_paddr_o        (rvfi_mem_paddr)
+      .rvfi_mem_paddr_o        (rvfi_mem_paddr),
+      .flush_misbranch_instr_i (flush_misbranch_instr_ctrl_several)
   );
 
   
@@ -1125,7 +1128,7 @@ module cva6
   .rst_ni,   // Asynchronous reset active low
   .flush_i (flush_ctrl_re_order_buffer),  // flush whole re-order_buffer
 
-  .flush_misbranch_instr_i(flush_unissued_instr_ctrl_id),
+  .flush_misbranch_instr_i(flush_misbranch_instr_ctrl_several),
 
   .flush_ics_transID_structure_o (rob_ics_flush_ics_transID_structure), // and review if we can simplify
   .issue_instr_i(issue_instr_iss_rob_o),
@@ -1327,9 +1330,9 @@ module cva6
         // TODO this is more complex that that
         // If superscalar then we additionally have to check [1] when transaction 0 succeeded
         .if_empty_i         (~fetch_valid_if_id[0]),
-        .ex_i               (ex_commit),
-        .eret_i             (eret),
-        .resolved_branch_i  (resolved_branch),
+        .ex_valid_i               (ex_valid_frnt),
+        .eret_i             (eret_ctrl_if),
+        .resolved_branch_i  (resolved_branch_ctrl_frontend),
         .branch_exceptions_i(flu_exception_ex_id),
         .l1_icache_access_i (icache_dreq_if_cache),
         .l1_dcache_access_i (dcache_req_ports_ex_cache),
@@ -1384,7 +1387,17 @@ module cva6
       .hfence_vvma_i         (hfence_vvma_commit_controller),
       .hfence_gvma_i         (hfence_gvma_commit_controller),
       .flush_commit_i        (flush_commit),
-      .flush_acc_i           (flush_acc)
+      .flush_acc_i           (flush_acc),
+
+      .pc_commit_i            (pc_commit),
+      .pc_o                   (pc_commit_frnt),
+      .epc_i                   (epc_commit_pcgen),
+      .epc_o                   (epc_ctrl_pcgen),
+      .eret_o                   (eret_ctrl_if),
+      .set_debug_pc_o            (set_debug_pc_ctrl_frontend),
+      .resolved_branch_o          (resolved_branch_ctrl_frontend),
+      .ex_valid_o              (ex_valid_frnt),
+      .flush_misbranch_instr_o (flush_misbranch_instr_ctrl_several)
   );
 
   // -------------------

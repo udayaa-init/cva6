@@ -47,7 +47,7 @@ module perf_counters
     // from frontend
     input logic if_empty_i,
     // from PC Gen
-    input exception_t ex_i,
+    input logic  ex_valid_i,
     input logic eret_i,
     input bp_resolve_t resolved_branch_i,
     // for newly added events
@@ -111,7 +111,7 @@ module perf_counters
         5'b00100: events[i] = dtlb_miss_i;  //DTLB misses
         5'b00101: events[i] = |load_event;  //Load accesses
         5'b00110: events[i] = |store_event;  //Store accesses
-        5'b00111: events[i] = ex_i.valid;  //Exceptions
+        5'b00111: events[i] = ex_valid_i;  //Exceptions
         5'b01000: events[i] = eret_i;  //Exception handler returns
         5'b01001: events[i] = |branch_event;  // Branch instructions
         5'b01010:
