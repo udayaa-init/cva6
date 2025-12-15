@@ -306,7 +306,8 @@ module controller
               flush_misbranch_instr_o = 1'b1;
               flush_unissued_instr_o = 1'b1; // flush speculative instructions due to the recognized misprediction
               flush_if_o             = 1'b1;
-              flush_id_o             = 1'b1;
+            //   flush_id_o             = 1'b1;
+            //   flush_re_order_buffer_o = 1'b1;
               resolved_branch_o.is_mispredict = 1'b1;  // We send the misspredict outside only if i am serving the misbranch (otherwise it would be anyway flushed)
 
               // if there is an exception while processing a misbranch, serve it immediately

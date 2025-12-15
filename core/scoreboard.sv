@@ -158,7 +158,7 @@ module scoreboard #(
       // make sure we assign the correct trans ID
       issue_instr_o[i].trans_id = issue_pointer[i];
 
-      issue_instr_valid_o[i]    = decoded_instr_valid_i[i] & ~issue_full[i];
+      issue_instr_valid_o[i]    = decoded_instr_valid_i[i] & ~issue_full[i] && !bmiss;
       decoded_instr_ack_o[i]    = issue_ack_i[i] & ~issue_full[i];
     end
   end
