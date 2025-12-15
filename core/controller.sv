@@ -91,13 +91,16 @@ module controller
     output logic set_debug_pc_o,
     bp_resolve_t resolved_branch_o,
     output logic ex_valid_o,
-    output logic flush_misbranch_instr_o
+    output logic flush_misbranch_instr_o,
+    input logic [CVA6Cfg.VLEN-1:0] trap_vector_base_i,
+    output logic [CVA6Cfg.VLEN-1:0] trap_vector_base_o
 );
 
 
     logic [CVA6Cfg.VLEN-1:0] epc_d, epc_q;
     logic [CVA6Cfg.VLEN-1:0] commit_pc_d, commit_pc_q;
     bp_resolve_t    resolved_branch_q;
+    logic [CVA6Cfg.VLEN-1:0] trap_vector_d, trap_vector_q;
     
     enum logic [3:0] { PREINIT, INIT,IDLE, MISBRANCH, FENCE, FENCE_I, FENCE_T, SFENCE_VMA, FLUSHCSRorCOMMIT, EXCEPTION, DEBUG, ERET, WFI_FLUSH } state_d, state_q;
     logic halt_fsm; 
@@ -110,6 +113,7 @@ module controller
     assign resolved_branch_o.is_taken = resolved_branch_q.is_taken;
     assign resolved_branch_o.cf_type = resolved_branch_q.cf_type;
     // assign resolved_branch_o.trans_id = resolved_branch_q.trans_id;
+    assign trap_vector_base_o = trap_vector_q;
        
 
     assign halt_o = halt_fsm; 
@@ -141,9 +145,10 @@ module controller
         ex_valid_o             = 1'b0;  
         halt_fsm = 1'b0; 
         eret_o                 = 1'b0;
-        epc_d = epc_q;
+        epc_d = '0;
         resolved_branch_o.is_mispredict = 1'b0; 
         fence_t_state = 1'b0; 
+        trap_vector_d = 'b0;
         
 
         case (state_q)
@@ -398,6 +403,7 @@ module controller
             epc_q <= epc_d;
             commit_pc_q <= commit_pc_d;
             resolved_branch_q <= resolved_branch_i;  
+            trap_vector_q   <= trap_vector_base_i;
         end
     end
 

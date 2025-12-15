@@ -404,7 +404,7 @@ module cva6
   // --------------
   // PCGEN <-> CSR
   // --------------
-  logic [CVA6Cfg.VLEN-1:0] trap_vector_base_commit_pcgen;
+  logic [CVA6Cfg.VLEN-1:0] trap_vector_base_commit_pcgen, trap_vector_base_ctrl_pcgen;
   logic [CVA6Cfg.VLEN-1:0] epc_commit_pcgen, epc_ctrl_pcgen;
   // --------------
   // IF <-> ID
@@ -696,7 +696,7 @@ module cva6
       .resolved_branch_i  (resolved_branch_ctrl_frontend),
       .eret_i             (eret_ctrl_if),
       .epc_i              (epc_ctrl_pcgen),
-      .trap_vector_base_i (trap_vector_base_commit_pcgen),
+      .trap_vector_base_i (trap_vector_base_ctrl_pcgen),
       .set_debug_pc_i     (set_debug_pc_ctrl_frontend),
       .debug_mode_i       (debug_mode),
       .icache_dreq_o      (icache_dreq_if_cache),
@@ -1397,7 +1397,9 @@ module cva6
       .set_debug_pc_o            (set_debug_pc_ctrl_frontend),
       .resolved_branch_o          (resolved_branch_ctrl_frontend),
       .ex_valid_o              (ex_valid_frnt),
-      .flush_misbranch_instr_o (flush_misbranch_instr_ctrl_several)
+      .flush_misbranch_instr_o (flush_misbranch_instr_ctrl_several),
+      .trap_vector_base_i      (trap_vector_base_commit_pcgen),
+      .trap_vector_base_o      (trap_vector_base_ctrl_pcgen)
   );
 
   // -------------------
