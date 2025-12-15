@@ -694,7 +694,7 @@ module cva6
       .pc_commit_i        (pc_commit_frnt),
       .ex_valid_i         (ex_valid_frnt),
       .resolved_branch_i  (resolved_branch_ctrl_frontend),
-      .eret_i             (eret),
+      .eret_i             (eret_ctrl_if),
       .epc_i              (epc_ctrl_pcgen),
       .trap_vector_base_i (trap_vector_base_commit_pcgen),
       .set_debug_pc_i     (set_debug_pc_ctrl_frontend),
