@@ -288,6 +288,7 @@ module controller
               // flush_issue_o          = 1'b1; 
               flush_unissued_instr_o = 1'b1;
               flush_ex_o             = 1'b1;
+              flush_tlb_o              =1'b1;
               // flush_tlb_command_o    = 1'b1;
               flush_re_order_buffer_o = 1'b1; 
               state_d = IDLE;  
