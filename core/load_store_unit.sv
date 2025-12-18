@@ -91,7 +91,7 @@ module load_store_unit
     // Instruction cache input request - CACHES
     input  icache_arsp_t icache_areq_i,
     // Instruction cache output request - CACHES
-    output icache_areq_t icache_areq_o,
+    // output icache_areq_t icache_areq_o,
 
     // Current privilege mode - CSR_REGFILE
     input  riscv::priv_lvl_t                          priv_lvl_i,
@@ -102,7 +102,7 @@ module load_store_unit
     // Virtualization mode at which load and stores should happen - CSR_REGFILE
     input  logic                                      ld_st_v_i,
     // Instruction is a hyp load/store - CSR_REGFILE
-    output logic                                      csr_hs_ld_st_inst_o,
+    // output logic                                      csr_hs_ld_st_inst_o,
     // Supervisor User Memory - CSR_REGFILE
     input  logic                                      sum_i,
     // Virtual Supervisor User Memory - CSR_REGFILE
@@ -136,9 +136,9 @@ module load_store_unit
     input  logic                                      flush_tlb_vvma_i,
     input  logic                                      flush_tlb_gvma_i,
     // Instruction TLB miss - PERF_COUNTERS
-    output logic                                      itlb_miss_o,
+    // output logic                                      itlb_miss_o,
     // Data TLB miss - PERF_COUNTERS
-    output logic                                      dtlb_miss_o,
+    // output logic                                      dtlb_miss_o,
 
     // Data cache request output - CACHES
     input  dcache_req_o_t [2:0] dcache_req_ports_i,
@@ -161,7 +161,18 @@ module load_store_unit
     // RVFI information - RVFI
     output lsu_ctrl_t                    rvfi_lsu_ctrl_o,
     // RVFI information - RVFI
-    output logic      [CVA6Cfg.PLEN-1:0] rvfi_mem_paddr_o
+    output logic      [CVA6Cfg.PLEN-1:0] rvfi_mem_paddr_o,
+    output exception_t misaligned_exception_o,
+    output logic translation_req_o,
+    output logic [CVA6Cfg.VLEN-1:0] mmu_vaddr_o,
+    output logic [31:0] mmu_tinst_o,
+    output logic st_translation_req_o,
+    input logic dtlb_hit_i,
+    input logic [CVA6Cfg.PPNW-1:0] dtlb_ppn,
+    input logic translation_valid,
+    input exception_t mmu_exception,
+    output logic mmu_hs_ld_st_inst_o,
+    output logic mmu_hlvx_inst_o
 );
 
   // data is misaligned
@@ -209,18 +220,18 @@ module load_store_unit
   logic                    st_hs_ld_st_inst;
   logic                    st_hlvx_inst;
   logic translation_req, cva6_translation_req, acc_translation_req;
-  logic translation_valid, cva6_translation_valid;
+  logic  cva6_translation_valid;
   logic [CVA6Cfg.VLEN-1:0] mmu_vaddr, cva6_mmu_vaddr, acc_mmu_vaddr;
   logic [CVA6Cfg.PLEN-1:0] mmu_paddr, cva6_mmu_paddr, acc_mmu_paddr, lsu_paddr;
   logic [31:0] mmu_tinst;
   logic        mmu_hs_ld_st_inst;
   logic        mmu_hlvx_inst;
-  exception_t mmu_exception, cva6_mmu_exception, acc_mmu_exception;
+  exception_t  cva6_mmu_exception, acc_mmu_exception;
   exception_t   pmp_exception;
   icache_areq_t pmp_icache_areq_i;
   logic         pmp_translation_valid;
   logic dtlb_hit, cva6_dtlb_hit, acc_dtlb_hit;
-  logic [CVA6Cfg.PPNW-1:0] dtlb_ppn, cva6_dtlb_ppn, acc_dtlb_ppn;
+  logic [CVA6Cfg.PPNW-1:0]  cva6_dtlb_ppn, acc_dtlb_ppn;
 
   logic                             ld_valid;
   logic [CVA6Cfg.TRANS_ID_BITS-1:0] ld_trans_id;
@@ -243,156 +254,163 @@ module load_store_unit
   logic [CVA6Cfg.ASID_WIDTH-1:0] asid[2:0], asid_to_be_flushed[1:0];
   logic [CVA6Cfg.VLEN-1:0] vaddr_to_be_flushed[1:0];
 
-  // -------------------
-  // MMU e.g.: TLBs/PTW
-  // -------------------
+  assign misaligned_exception_o = misaligned_exception;
+  assign translation_req_o = translation_req;
+  assign mmu_vaddr_o = mmu_vaddr;
+  assign mmu_tinst_o = mmu_tinst;
+  assign dtlb_hit = dtlb_hit_i;
+  assign mmu_hs_ld_st_inst_o = mmu_hs_ld_st_inst ;
+  assign mmu_hlvx_inst_o = mmu_hlvx_inst;
+  // // -------------------
+  // // MMU e.g.: TLBs/PTW
+  // // -------------------
 
-  if (CVA6Cfg.MmuPresent) begin : gen_mmu
-    localparam HYP_EXT = CVA6Cfg.RVH ? 1 : 0;
+  // if (CVA6Cfg.MmuPresent) begin : gen_mmu
+  //   localparam HYP_EXT = CVA6Cfg.RVH ? 1 : 0;
 
-    cva6_mmu #(
-        .CVA6Cfg       (CVA6Cfg),
-        .exception_t   (exception_t),
-        .icache_areq_t (icache_areq_t),
-        .icache_arsp_t (icache_arsp_t),
-        .icache_dreq_t (icache_dreq_t),
-        .icache_drsp_t (icache_drsp_t),
-        .dcache_req_i_t(dcache_req_i_t),
-        .dcache_req_o_t(dcache_req_o_t),
-        .HYP_EXT       (HYP_EXT)
-    ) i_cva6_mmu (
-        .clk_i(clk_i),
-        .rst_ni(rst_ni),
-        .flush_i(flush_i),
-        .enable_translation_i(enable_translation_i),
-        .enable_g_translation_i(enable_g_translation_i),
-        .en_ld_st_translation_i(en_ld_st_translation_i),
-        .en_ld_st_g_translation_i(en_ld_st_g_translation_i),
-        .icache_areq_i(icache_areq_i),
-        .icache_areq_o(pmp_icache_areq_i),
-        // misaligned bypass
-        .misaligned_ex_i(misaligned_exception),
-        .lsu_req_i(translation_req),
-        .lsu_vaddr_i(mmu_vaddr),
-        .lsu_tinst_i(mmu_tinst),
-        .lsu_is_store_i(st_translation_req),
-        .csr_hs_ld_st_inst_o(csr_hs_ld_st_inst_o),
-        .lsu_dtlb_hit_o(dtlb_hit),  // send in the same cycle as the request
-        .lsu_dtlb_ppn_o(dtlb_ppn),  // send in the same cycle as the request
+  //   cva6_mmu #(
+  //       .CVA6Cfg       (CVA6Cfg),
+  //       .exception_t   (exception_t),
+  //       .icache_areq_t (icache_areq_t),
+  //       .icache_arsp_t (icache_arsp_t),
+  //       .icache_dreq_t (icache_dreq_t),
+  //       .icache_drsp_t (icache_drsp_t),
+  //       .dcache_req_i_t(dcache_req_i_t),
+  //       .dcache_req_o_t(dcache_req_o_t),
+  //       .HYP_EXT       (HYP_EXT)
+  //   ) i_cva6_mmu (
+  //       .clk_i(clk_i),
+  //       .rst_ni(rst_ni),
+  //       .flush_i(flush_i),
+  //       .enable_translation_i(enable_translation_i),
+  //       .enable_g_translation_i(enable_g_translation_i),
+  //       .en_ld_st_translation_i(en_ld_st_translation_i),
+  //       .en_ld_st_g_translation_i(en_ld_st_g_translation_i),
+  //       .icache_areq_i(icache_areq_i),
+  //       .icache_areq_o(pmp_icache_areq_i),
+  //       // misaligned bypass
+  //       .misaligned_ex_i(misaligned_exception),
+  //       .lsu_req_i(translation_req),
+  //       .lsu_vaddr_i(mmu_vaddr),
+  //       .lsu_tinst_i(mmu_tinst),
+  //       .lsu_is_store_i(st_translation_req),
+  //       .csr_hs_ld_st_inst_o(csr_hs_ld_st_inst_o),
+  //       .lsu_dtlb_hit_o(dtlb_hit),  // send in the same cycle as the request
+  //       .lsu_dtlb_ppn_o(dtlb_ppn),  // send in the same cycle as the request
 
-        .lsu_valid_o    (pmp_translation_valid),
-        .lsu_paddr_o    (lsu_paddr),
-        .lsu_exception_o(pmp_exception),
+  //       .lsu_valid_o    (pmp_translation_valid),
+  //       .lsu_paddr_o    (lsu_paddr),
+  //       .lsu_exception_o(pmp_exception),
 
-        .priv_lvl_i      (priv_lvl_i),
-        .v_i,
-        .ld_st_priv_lvl_i(ld_st_priv_lvl_i),
-        .ld_st_v_i,
-        .sum_i,
-        .vs_sum_i,
-        .mxr_i,
-        .vmxr_i,
+  //       .priv_lvl_i      (priv_lvl_i),
+  //       .v_i,
+  //       .ld_st_priv_lvl_i(ld_st_priv_lvl_i),
+  //       .ld_st_v_i,
+  //       .sum_i,
+  //       .vs_sum_i,
+  //       .mxr_i,
+  //       .vmxr_i,
 
-        .hlvx_inst_i    (mmu_hlvx_inst),
-        .hs_ld_st_inst_i(mmu_hs_ld_st_inst),
-        .satp_ppn_i,
-        .vsatp_ppn_i,
-        .hgatp_ppn_i,
-        .asid_i,
-        .vs_asid_i,
-        .asid_to_be_flushed_i,
-        .vmid_i,
-        .vmid_to_be_flushed_i,
-        .vaddr_to_be_flushed_i,
-        .gpaddr_to_be_flushed_i,
-        .flush_tlb_i,
-        .flush_tlb_vvma_i,
-        .flush_tlb_gvma_i,
+  //       .hlvx_inst_i    (mmu_hlvx_inst),
+  //       .hs_ld_st_inst_i(mmu_hs_ld_st_inst),
+  //       .satp_ppn_i,
+  //       .vsatp_ppn_i,
+  //       .hgatp_ppn_i,
+  //       .asid_i,
+  //       .vs_asid_i,
+  //       .asid_to_be_flushed_i,
+  //       .vmid_i,
+  //       .vmid_to_be_flushed_i,
+  //       .vaddr_to_be_flushed_i,
+  //       .gpaddr_to_be_flushed_i,
+  //       .flush_tlb_i,
+  //       .flush_tlb_vvma_i,
+  //       .flush_tlb_gvma_i,
 
-        .itlb_miss_o(itlb_miss_o),
-        .dtlb_miss_o(dtlb_miss_o),
+  //       .itlb_miss_o(itlb_miss_o),
+  //       .dtlb_miss_o(dtlb_miss_o),
 
-        .req_port_i(dcache_req_ports_i[0]),
-        .req_port_o(dcache_req_ports_o[0]),
+  //       .req_port_i(dcache_req_ports_i[0]),
+  //       .req_port_o(dcache_req_ports_o[0]),
 
-        .pmpcfg_i,
-        .pmpaddr_i
-    );
-  end else begin : gen_no_mmu
-    // icache request without MMU, virtual and physical address are identical
-    assign pmp_icache_areq_i.fetch_valid = icache_areq_i.fetch_req;
-    if (CVA6Cfg.VLEN >= CVA6Cfg.PLEN) begin : gen_virtual_physical_address_instruction_vlen_greater
-      assign pmp_icache_areq_i.fetch_paddr = icache_areq_i.fetch_vaddr[CVA6Cfg.PLEN-1:0];
-    end else begin : gen_virtual_physical_address_instruction_plen_greater
-      assign pmp_icache_areq_i.fetch_paddr = CVA6Cfg.PLEN'(icache_areq_i.fetch_vaddr);
-    end
-    assign pmp_icache_areq_i.fetch_exception = 'h0;
-    // dcache request without mmu for load or store,
-    // Delay of 1 cycle to match MMU latency giving the address tag
-    always_ff @(posedge clk_i or negedge rst_ni) begin
-      if (~rst_ni) begin
-        lsu_paddr <= '0;
-        pmp_exception <= '0;
-        pmp_translation_valid <= 1'b0;
-      end else begin
-        if (CVA6Cfg.VLEN >= CVA6Cfg.PLEN) begin : gen_virtual_physical_address_lsu
-          lsu_paddr <= mmu_vaddr[CVA6Cfg.PLEN-1:0];
-        end else begin
-          lsu_paddr <= CVA6Cfg.PLEN'(mmu_vaddr);
-        end
-        pmp_exception <= misaligned_exception;
-        pmp_translation_valid <= translation_req;
-      end
-    end
+  //       .pmpcfg_i,
+  //       .pmpaddr_i
+  //   );
+  // end else begin : gen_no_mmu
+  //   // icache request without MMU, virtual and physical address are identical
+  //   assign pmp_icache_areq_i.fetch_valid = icache_areq_i.fetch_req;
+  //   if (CVA6Cfg.VLEN >= CVA6Cfg.PLEN) begin : gen_virtual_physical_address_instruction_vlen_greater
+  //     assign pmp_icache_areq_i.fetch_paddr = icache_areq_i.fetch_vaddr[CVA6Cfg.PLEN-1:0];
+  //   end else begin : gen_virtual_physical_address_instruction_plen_greater
+  //     assign pmp_icache_areq_i.fetch_paddr = CVA6Cfg.PLEN'(icache_areq_i.fetch_vaddr);
+  //   end
+  //   assign pmp_icache_areq_i.fetch_exception = 'h0;
+  //   // dcache request without mmu for load or store,
+  //   // Delay of 1 cycle to match MMU latency giving the address tag
+  //   always_ff @(posedge clk_i or negedge rst_ni) begin
+  //     if (~rst_ni) begin
+  //       lsu_paddr <= '0;
+  //       pmp_exception <= '0;
+  //       pmp_translation_valid <= 1'b0;
+  //     end else begin
+  //       if (CVA6Cfg.VLEN >= CVA6Cfg.PLEN) begin : gen_virtual_physical_address_lsu
+  //         lsu_paddr <= mmu_vaddr[CVA6Cfg.PLEN-1:0];
+  //       end else begin
+  //         lsu_paddr <= CVA6Cfg.PLEN'(mmu_vaddr);
+  //       end
+  //       pmp_exception <= misaligned_exception;
+  //       pmp_translation_valid <= translation_req;
+  //     end
+  //   end
 
-    // dcache interface of PTW not used
-    assign dcache_req_ports_o[0].address_index = '0;
-    assign dcache_req_ports_o[0].address_tag   = '0;
-    assign dcache_req_ports_o[0].data_wdata    = '0;
-    assign dcache_req_ports_o[0].data_req      = 1'b0;
-    assign dcache_req_ports_o[0].data_be       = '1;
-    assign dcache_req_ports_o[0].data_size     = 2'b11;
-    assign dcache_req_ports_o[0].data_we       = 1'b0;
-    assign dcache_req_ports_o[0].data_wuser    = '0;
-    assign dcache_req_ports_o[0].kill_req      = '0;
-    assign dcache_req_ports_o[0].tag_valid     = 1'b0;
+  //   // dcache interface of PTW not used
+  //   assign dcache_req_ports_o[0].address_index = '0;
+  //   assign dcache_req_ports_o[0].address_tag   = '0;
+  //   assign dcache_req_ports_o[0].data_wdata    = '0;
+  //   assign dcache_req_ports_o[0].data_req      = 1'b0;
+  //   assign dcache_req_ports_o[0].data_be       = '1;
+  //   assign dcache_req_ports_o[0].data_size     = 2'b11;
+  //   assign dcache_req_ports_o[0].data_we       = 1'b0;
+  //   assign dcache_req_ports_o[0].data_wuser    = '0;
+  //   assign dcache_req_ports_o[0].kill_req      = '0;
+  //   assign dcache_req_ports_o[0].tag_valid     = 1'b0;
 
-    assign itlb_miss_o                         = 1'b0;
-    assign dtlb_miss_o                         = 1'b0;
-    assign dtlb_ppn                            = lsu_paddr[CVA6Cfg.PLEN-1:12];
-    assign dtlb_hit                            = 1'b1;
+  //   assign itlb_miss_o                         = 1'b0;
+  //   assign dtlb_miss_o                         = 1'b0;
+  //   assign dtlb_ppn                            = lsu_paddr[CVA6Cfg.PLEN-1:12];
+  //   assign dtlb_hit                            = 1'b1;
 
-  end
+  // end
 
-  // ------------------
-  // PMP
-  // ------------------
+  // // ------------------
+  // // PMP
+  // // ------------------
 
-  pmp_data_if #(
-      .CVA6Cfg      (CVA6Cfg),
-      .icache_areq_t(icache_areq_t),
-      .exception_t  (exception_t)
-  ) i_pmp_data_if (
-      .clk_i               (clk_i),
-      .rst_ni              (rst_ni),
-      .icache_areq_i       (pmp_icache_areq_i),
-      .icache_areq_o       (icache_areq_o),
-      .icache_fetch_vaddr_i(icache_areq_i.fetch_vaddr),
-      .lsu_valid_i         (pmp_translation_valid),
-      .lsu_paddr_i         (lsu_paddr),
-      .lsu_vaddr_i         (mmu_vaddr),
-      .lsu_exception_i     (pmp_exception),
-      .lsu_is_store_i      (st_translation_req),
-      .lsu_valid_o         (translation_valid),
-      .lsu_paddr_o         (mmu_paddr),
-      .lsu_exception_o     (mmu_exception),
-      .priv_lvl_i          (priv_lvl_i),
-      .v_i                 (v_i),
-      .ld_st_priv_lvl_i    (ld_st_priv_lvl_i),
-      .ld_st_v_i           (ld_st_v_i),
-      .pmpcfg_i            (pmpcfg_i),
-      .pmpaddr_i           (pmpaddr_i)
-  );
+  // pmp_data_if #(
+  //     .CVA6Cfg      (CVA6Cfg),
+  //     .icache_areq_t(icache_areq_t),
+  //     .exception_t  (exception_t)
+  // ) i_pmp_data_if (
+  //     .clk_i               (clk_i),
+  //     .rst_ni              (rst_ni),
+  //     .icache_areq_i       (pmp_icache_areq_i),
+  //     .icache_areq_o       (icache_areq_o),
+  //     .icache_fetch_vaddr_i(icache_areq_i.fetch_vaddr),
+  //     .lsu_valid_i         (pmp_translation_valid),
+  //     .lsu_paddr_i         (lsu_paddr),
+  //     .lsu_vaddr_i         (mmu_vaddr),
+  //     .lsu_exception_i     (pmp_exception),
+  //     .lsu_is_store_i      (st_translation_req),
+  //     .lsu_valid_o         (translation_valid),
+  //     .lsu_paddr_o         (mmu_paddr),
+  //     .lsu_exception_o     (mmu_exception),
+  //     .priv_lvl_i          (priv_lvl_i),
+  //     .v_i                 (v_i),
+  //     .ld_st_priv_lvl_i    (ld_st_priv_lvl_i),
+  //     .ld_st_v_i           (ld_st_v_i),
+  //     .pmpcfg_i            (pmpcfg_i),
+  //     .pmpaddr_i           (pmpaddr_i)
+  // );
 
   // ------------------
   // External MMU port
@@ -496,7 +514,7 @@ module load_store_unit
     // Feed forward the lsu_ctrl bypass
     assign lsu_ctrl               = lsu_ctrl_byp;
   end
-
+  assign st_translation_req_o = st_translation_req; //uday TODO
   logic store_buffer_empty;
   // ------------------
   // Store Unit

@@ -193,7 +193,7 @@ module ex_stage
     // Virtualization mode at which load and stores should happen - CSR_REGFILE
     input logic ld_st_v_i,
     // Instruction is hypervisor load/store - CSR_REGFILE
-    output logic csr_hs_ld_st_inst_o,
+    // output logic csr_hs_ld_st_inst_o,
     // Supervisor user memory - CSR_REGFILE
     input logic sum_i,
     // Virtual Supervisor user memory - CSR_REGFILE
@@ -217,7 +217,7 @@ module ex_stage
     // icache translation response - CACHE
     input icache_arsp_t icache_areq_i,
     // icache translation request - CACHE
-    output icache_areq_t icache_areq_o,
+    // output icache_areq_t icache_areq_o,
     // Data cache request output - CACHE
     input dcache_req_o_t [2:0] dcache_req_ports_i,
     // Data cache request input - CACHE
@@ -231,9 +231,9 @@ module ex_stage
     // AMO response - CACHE
     input amo_resp_t amo_resp_i,
     // To count the instruction TLB misses - PERF_COUNTERS
-    output logic itlb_miss_o,
+    // output logic itlb_miss_o,
     // To count the data TLB misses - PERF_COUNTERS
-    output logic dtlb_miss_o,
+    // output logic dtlb_miss_o,
     // Report the PMP configuration - CSR_REGFILE
     input riscv::pmpcfg_t [avoid_neg(CVA6Cfg.NrPMPEntries-1):0] pmpcfg_i,
     // Report the PMP addresses - CSR_REGFILE
@@ -243,7 +243,22 @@ module ex_stage
     // Information dedicated to RVFI - RVFI
     output [CVA6Cfg.PLEN-1:0] rvfi_mem_paddr_o,
     // Original instruction AES bits
-    input logic [5:0] orig_instr_aes_i
+    input logic [5:0] orig_instr_aes_i,
+    output exception_t misaligned_exception_o,
+    output logic translation_req_o,
+    output logic [CVA6Cfg.VLEN-1:0] mmu_vaddr_o,
+    output logic [31:0] mmu_tinst_o,
+    output logic st_translation_req_o,
+    input logic dtlb_hit_i,
+    input logic [CVA6Cfg.PPNW-1:0] dtlb_ppn_i,
+    input logic translation_valid,
+    input exception_t mmu_exception_i,
+    output logic [CVA6Cfg.ASID_WIDTH-1:0] asid,
+    output logic [CVA6Cfg.VMID_WIDTH-1:0] vmid,
+    output logic [CVA6Cfg.VLEN-1:0] vaddr,
+    output logic [CVA6Cfg.GPLEN-1:0] gpaddr,
+    output logic mmu_hs_ld_st_inst_o,
+    output logic mmu_hlvx_inst_o
 );
 
   // -------------------------
@@ -561,12 +576,12 @@ module ex_stage
       .acc_mmu_req_i,
       .acc_mmu_resp_o,
       .icache_areq_i,
-      .icache_areq_o,
+      // .icache_areq_o,
       .priv_lvl_i,
       .v_i,
       .ld_st_priv_lvl_i,
       .ld_st_v_i,
-      .csr_hs_ld_st_inst_o,
+      // .csr_hs_ld_st_inst_o,
       .sum_i,
       .vs_sum_i,
       .mxr_i,
@@ -584,8 +599,8 @@ module ex_stage
       .flush_tlb_i,
       .flush_tlb_vvma_i,
       .flush_tlb_gvma_i,
-      .itlb_miss_o,
-      .dtlb_miss_o,
+      // .itlb_miss_o,
+      // .dtlb_miss_o,
       .dcache_req_ports_i,
       .dcache_req_ports_o,
       .dcache_wbuffer_empty_i,
@@ -597,7 +612,18 @@ module ex_stage
       .pmpcfg_i,
       .pmpaddr_i,
       .rvfi_lsu_ctrl_o,
-      .rvfi_mem_paddr_o
+      .rvfi_mem_paddr_o,
+      .misaligned_exception_o,
+      .translation_req_o,
+      .mmu_vaddr_o,
+      .mmu_tinst_o,
+      .st_translation_req_o,
+      .dtlb_hit_i,
+      .dtlb_ppn (dtlb_ppn_i),
+      .translation_valid,
+      .mmu_exception (mmu_exception_i),
+      .mmu_hs_ld_st_inst_o,
+      .mmu_hlvx_inst_o
   );
 
   if (CVA6Cfg.CvxifEn) begin : gen_cvxif
@@ -722,6 +748,10 @@ module ex_stage
     assign gpaddr_to_be_flushed               = '0;
   end
 
+  assign asid = asid_to_be_flushed;
+  assign vmid = vmid_to_be_flushed;
+  assign vaddr = vaddr_to_be_flushed;
+  assign gpaddr = gpaddr_to_be_flushed;
   // ----------------
   // Scalar Cryptography Unit
   // ----------------
