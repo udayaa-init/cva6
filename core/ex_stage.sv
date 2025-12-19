@@ -215,13 +215,13 @@ module ex_stage
     // TO_BE_COMPLETED - CSR_REGFILE
     input logic [CVA6Cfg.VMID_WIDTH-1:0] vmid_i,
     // icache translation response - CACHE
-    input icache_arsp_t icache_areq_i,
+    // input icache_arsp_t icache_areq_i,
     // icache translation request - CACHE
     // output icache_areq_t icache_areq_o,
     // Data cache request output - CACHE
-    input dcache_req_o_t [2:0] dcache_req_ports_i,
+    input dcache_req_o_t [1:0] dcache_req_ports_i,
     // Data cache request input - CACHE
-    output dcache_req_i_t [2:0] dcache_req_ports_o,
+    output dcache_req_i_t [1:0] dcache_req_ports_o,
     // Write buffer is empty - CACHE
     input logic dcache_wbuffer_empty_i,
     // TO_BE_COMPLETED - CACHE
@@ -258,7 +258,8 @@ module ex_stage
     output logic [CVA6Cfg.VLEN-1:0] vaddr,
     output logic [CVA6Cfg.GPLEN-1:0] gpaddr,
     output logic mmu_hs_ld_st_inst_o,
-    output logic mmu_hlvx_inst_o
+    output logic mmu_hlvx_inst_o,
+    input logic [CVA6Cfg.PLEN-1:0] mmu_paddr
 );
 
   // -------------------------
@@ -575,7 +576,7 @@ module ex_stage
       .en_ld_st_g_translation_i,
       .acc_mmu_req_i,
       .acc_mmu_resp_o,
-      .icache_areq_i,
+      // .icache_areq_i,
       // .icache_areq_o,
       .priv_lvl_i,
       .v_i,
@@ -623,7 +624,8 @@ module ex_stage
       .translation_valid,
       .mmu_exception (mmu_exception_i),
       .mmu_hs_ld_st_inst_o,
-      .mmu_hlvx_inst_o
+      .mmu_hlvx_inst_o,
+      .mmu_paddr
   );
 
   if (CVA6Cfg.CvxifEn) begin : gen_cvxif

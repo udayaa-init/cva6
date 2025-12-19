@@ -949,7 +949,7 @@ module cva6
   logic         pmp_translation_valid;
   logic translation_req_ex_mmu;
   logic [CVA6Cfg.VLEN-1:0] mmu_vaddr_ex_mmu;
-  logic [CVA6Cfg.PLEN-1:0] mmu_paddr;
+  logic [CVA6Cfg.PLEN-1:0] mmu_paddr_mmu_ex;
   logic [CVA6Cfg.PLEN-1:0] lsu_paddr;
   logic [31:0] mmu_tinst_ex_mmu;
   logic st_translation_req_ex_mmu;
@@ -1094,11 +1094,11 @@ module cva6
       .vs_asid_i               (vs_asid_csr_ex),                 // from CSR
       .hgatp_ppn_i             (hgatp_ppn_csr_ex),               // from CSR
       .vmid_i                  (vmid_csr_ex),                    // from CSR
-      .icache_areq_i           (icache_areq_cache_ex),
+      // .icache_areq_i           (icache_areq_cache_ex),
       // .icache_areq_o           (icache_areq_ex_cache),
       // DCACHE interfaces
-      .dcache_req_ports_i      (dcache_req_ports_cache_ex),
-      .dcache_req_ports_o      (dcache_req_ports_ex_cache),
+      .dcache_req_ports_i      (dcache_req_ports_cache_ex[2:1]),
+      .dcache_req_ports_o      (dcache_req_ports_ex_cache[2:1]),
       .dcache_wbuffer_empty_i  (dcache_commit_wbuffer_empty),
       .dcache_wbuffer_not_ni_i (dcache_commit_wbuffer_not_ni),
       // PMP
@@ -1121,7 +1121,8 @@ module cva6
       .vaddr (vaddr_ex_mmu),
       .gpaddr(gpaddr_ex_mmu),
       .mmu_hs_ld_st_inst_o(mmu_hs_ld_st_inst),
-      .mmu_hlvx_inst_o(mmu_hlvx_inst)
+      .mmu_hlvx_inst_o(mmu_hlvx_inst),
+      .mmu_paddr  (mmu_paddr_mmu_ex)
   );
 
  icache_areq_t pmp_icache_areq_i;
@@ -1267,7 +1268,7 @@ module cva6
       .lsu_exception_i     (pmp_exception),
       .lsu_is_store_i      (st_translation_req_ex_mmu),
       .lsu_valid_o         (translation_valid_mmu_ex),
-      .lsu_paddr_o         (mmu_paddr),
+      .lsu_paddr_o         (mmu_paddr_mmu_ex),
       .lsu_exception_o     (mmu_exception_mmu_ex),
       .priv_lvl_i          (priv_lvl),
       .v_i                 (v),

@@ -89,7 +89,7 @@ module load_store_unit
     output acc_mmu_resp_t acc_mmu_resp_o,
 
     // Instruction cache input request - CACHES
-    input  icache_arsp_t icache_areq_i,
+    // input  icache_arsp_t icache_areq_i,
     // Instruction cache output request - CACHES
     // output icache_areq_t icache_areq_o,
 
@@ -141,9 +141,9 @@ module load_store_unit
     // output logic                                      dtlb_miss_o,
 
     // Data cache request output - CACHES
-    input  dcache_req_o_t [2:0] dcache_req_ports_i,
+    input  dcache_req_o_t [1:0] dcache_req_ports_i,
     // Data cache request input - CACHES
-    output dcache_req_i_t [2:0] dcache_req_ports_o,
+    output dcache_req_i_t [1:0] dcache_req_ports_o,
     // TO_BE_COMPLETED - TO_BE_COMPLETED
     input  logic                dcache_wbuffer_empty_i,
     // TO_BE_COMPLETED - TO_BE_COMPLETED
@@ -172,7 +172,8 @@ module load_store_unit
     input logic translation_valid,
     input exception_t mmu_exception,
     output logic mmu_hs_ld_st_inst_o,
-    output logic mmu_hlvx_inst_o
+    output logic mmu_hlvx_inst_o,
+    input logic [CVA6Cfg.PLEN-1:0]mmu_paddr
 );
 
   // data is misaligned
@@ -222,7 +223,7 @@ module load_store_unit
   logic translation_req, cva6_translation_req, acc_translation_req;
   logic  cva6_translation_valid;
   logic [CVA6Cfg.VLEN-1:0] mmu_vaddr, cva6_mmu_vaddr, acc_mmu_vaddr;
-  logic [CVA6Cfg.PLEN-1:0] mmu_paddr, cva6_mmu_paddr, acc_mmu_paddr, lsu_paddr;
+  logic [CVA6Cfg.PLEN-1:0] cva6_mmu_paddr, acc_mmu_paddr, lsu_paddr;
   logic [31:0] mmu_tinst;
   logic        mmu_hs_ld_st_inst;
   logic        mmu_hlvx_inst;
@@ -258,6 +259,7 @@ module load_store_unit
   assign translation_req_o = translation_req;
   assign mmu_vaddr_o = mmu_vaddr;
   assign mmu_tinst_o = mmu_tinst;
+  assign st_translation_req_o = st_translation_req; //uday TODO
   assign dtlb_hit = dtlb_hit_i;
   assign mmu_hs_ld_st_inst_o = mmu_hs_ld_st_inst ;
   assign mmu_hlvx_inst_o = mmu_hlvx_inst;
@@ -514,7 +516,7 @@ module load_store_unit
     // Feed forward the lsu_ctrl bypass
     assign lsu_ctrl               = lsu_ctrl_byp;
   end
-  assign st_translation_req_o = st_translation_req; //uday TODO
+
   logic store_buffer_empty;
   // ------------------
   // Store Unit
@@ -561,8 +563,8 @@ module load_store_unit
       .amo_req_o,
       .amo_resp_i,
       // to memory arbiter
-      .req_port_i           (dcache_req_ports_i[2]),
-      .req_port_o           (dcache_req_ports_o[2])
+      .req_port_i           (dcache_req_ports_i[1]),
+      .req_port_o           (dcache_req_ports_o[1])
   );
 
   // ------------------
@@ -602,8 +604,8 @@ module load_store_unit
       .store_buffer_empty_i (store_buffer_empty),
       .commit_tran_id_i,
       // to memory arbiter
-      .req_port_i           (dcache_req_ports_i[1]),
-      .req_port_o           (dcache_req_ports_o[1]),
+      .req_port_i           (dcache_req_ports_i[0]),
+      .req_port_o           (dcache_req_ports_o[0]),
       .dcache_wbuffer_not_ni_i
   );
 
