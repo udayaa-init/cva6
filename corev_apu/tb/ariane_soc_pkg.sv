@@ -17,23 +17,23 @@ package ariane_soc;
   localparam int unsigned NumSources = 30;
   localparam int unsigned MaxPriority = 7;
 
-  localparam NrSlaves = 1; // actually masters, but slaves on the crossbar
+  localparam NrSlaves = 2; // actually masters, but slaves on the crossbar
 
   typedef enum int unsigned {
     DRAM     = 0,
-    CLINT     = 1,
+    GPIO     = 1,
     Ethernet = 2,
     SPI      = 3,
     Timer    = 4,
     UART     = 5,
     PLIC     = 6,
-    GPIO    = 7,
+    CLINT    = 7,
     ROM      = 8,
     Debug    = 9,
     HPS      = 10
   } axi_slaves_t;
 
-  localparam NB_PERIPHERALS = 1;//Debug + 1;
+  localparam NB_PERIPHERALS = Debug + 1;
 
   localparam logic[63:0] DebugLength    = 64'h1000;
   localparam logic[63:0] ROMLength      = 64'h10000;
