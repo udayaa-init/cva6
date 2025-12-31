@@ -96,6 +96,10 @@ for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
             rob_mem_n[issue_instr_i[i].trans_id].rob_e = issue_instr_i[i];
             // rob_mem_n[issue_instr_i[i].trans_id].is_rd_fpr_flag =issue_instr_i[i].is_rd_fpr;
         end
+        // if(flush_misbranch_instr_i) begin
+        //   rob_mem_n[issue_instr_i[i].trans_id].issued = 0;
+        //     rob_mem_n[issue_instr_i[i].trans_id].rob_e.valid = 0;
+        // end
     end
 
 
@@ -152,6 +156,7 @@ for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
         flush_ics_transID_structure[rob_mem_q[commit_pointer_q[i]].rob_e.trans_id] = 1'b1; 
         rob_mem_n[commit_pointer_q[i]].issued     = 1'b0;
         rob_mem_n[commit_pointer_q[i]].rob_e.valid  = 1'b0;
+        rob_mem_n[commit_pointer_q[i]].cancelled = 1'b0;
 
       end
     end

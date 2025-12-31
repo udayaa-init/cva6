@@ -1137,7 +1137,7 @@ module cva6
   // .commit_trans_id_o (commit_instr_trid_rob_commit),
   .commit_instr_o (commit_instr_id_commit),
   // .commit_drop_o        (commit_drop_id_commit),
-  .commit_ack_i (commit_ack),
+  .commit_ack_i (commit_ack_commit_id),
   // write-back port
   .trans_id_i                 ( trans_id_ex_id), // FPU not supported at moment
   .wbdata_i                   ( wbdata_ex_id),

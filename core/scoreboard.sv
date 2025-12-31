@@ -117,6 +117,7 @@ module scoreboard #(
   logic [CVA6Cfg.NrCommitPorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] commit_pointer_n, commit_pointer_q;
   logic [$clog2(CVA6Cfg.NrCommitPorts):0] num_commit;
 
+  logic [CVA6Cfg.NrIssuePorts-1:0] num_issue_q;
   for (genvar i = 0; i < CVA6Cfg.NR_SB_ENTRIES; i++) begin
     assign still_issued[i] = mem_q[i].issued & ~mem_q[i].cancelled;
   end
@@ -145,9 +146,9 @@ module scoreboard #(
     end
   end
 
-  assign issue_pointer[0] = issue_pointer_q;
+  assign issue_pointer[0] = flush_unissued_instr_i ? issue_pointer_q - num_issue_q :issue_pointer_q ;
   for (genvar i = 0; i < CVA6Cfg.NrIssuePorts; i++) begin
-    assign issue_pointer[i+1] = issue_pointer[i] + 'd1;
+    assign issue_pointer[i+1] = flush_unissued_instr_i ? issue_pointer[i] + 'd1 -num_issue_q : issue_pointer[i] + 'd1 ;
   end
   assign issue_ptr_o = issue_pointer;
   // an instruction is ready for issue if we have place in the issue FIFO and the decoder says it is valid
@@ -159,12 +160,20 @@ module scoreboard #(
       issue_instr_o[i].trans_id = issue_pointer[i];
 
       issue_instr_valid_o[i]    = decoded_instr_valid_i[i] & ~issue_full[i] && !bmiss;
-      decoded_instr_ack_o[i]    = issue_ack_i[i] & ~issue_full[i];
+      decoded_instr_ack_o[i]    = issue_ack_i[i] & ~issue_full[i] && !bmiss;
     end
   end
 
   // maintain a FIFO with issued instructions
   // keep track of all issued instructions
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if(rst_ni) begin
+      num_issue_q <= '0;
+    end else begin
+      num_issue_q <= 0;//num_issue;
+    end
+
+  end
   always_comb begin : issue_fifo
     // default assignment
     mem_n     = mem_q;
@@ -183,7 +192,12 @@ module scoreboard #(
             sbe: decoded_instr_i[i]
         };
       end
+      // if(flush_unissued_instr_i) begin
+      //   mem_n[issue_pointer[i]].issued = 0;
+      //   mem_n[issue_pointer[i]].sbe.valid = 0;
+      // end
     end
+
 
     // ------------
     // FU NONE
