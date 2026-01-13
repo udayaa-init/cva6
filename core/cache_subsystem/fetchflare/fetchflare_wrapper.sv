@@ -30,20 +30,21 @@ import hpdcache_pkg::*;
 //  Parameters
 //  {{{
 #(
+    parameter config_pkg::cva6_cfg_t CVA6Cfg = config_pkg::cva6_cfg_empty,
     parameter int unsigned NUM_HW_PREFETCH = 4,
     parameter int unsigned NUM_SNOOP_PORTS = 1,
     parameter int unsigned CACHE_LINE_BYTES = 64,
 
     //  Request Interface Definitions
     //  {{{
-    parameter type hpdcache_tag_t = logic,
-    parameter type hpdcache_req_offset_t = logic,
-    parameter type hpdcache_req_data_t = logic,
-    parameter type hpdcache_req_be_t = logic,
-    parameter type hpdcache_req_sid_t = logic,
-    parameter type hpdcache_req_tid_t = logic,
-    parameter type hpdcache_req_t = logic,
-    parameter type hpdcache_rsp_t = logic,
+    parameter type hpdcache_tag_t = logic, // done
+    parameter type hpdcache_req_offset_t = logic, //done
+    parameter type hpdcache_req_data_t = logic, //done
+    parameter type hpdcache_req_be_t = logic, //done
+    parameter type hpdcache_req_sid_t = logic, //done
+    parameter type hpdcache_req_tid_t = logic, //done
+    parameter type hpdcache_req_t = logic, //done
+    parameter type hpdcache_rsp_t = logic, //done
     parameter type hpdcache_nline_t = logic,
     parameter type hpdcache_set_t = logic,
     //  }}}
@@ -53,6 +54,7 @@ import hpdcache_pkg::*;
     localparam int unsigned TAG_WIDTH = $bits(hpdcache_tag_t),
     localparam int unsigned ADDR_WIDTH = INDEX_WIDTH + TAG_WIDTH,
     localparam type hpdcache_req_addr_t = logic [INDEX_WIDTH+TAG_WIDTH-1 : 0]
+
 )
 //  }}}
 
@@ -64,7 +66,7 @@ import hpdcache_pkg::*;
    
     //  CSR
     //  {{{
-    output hwpf_stride_base_t     [NUM_HW_PREFETCH-1:0]  hwpf_stride_base_o,
+    // output hwpf_stride_base_t     [NUM_HW_PREFETCH-1:0]  hwpf_stride_base_o,
     input  logic                                         hpdc_valid_i,
     input  logic                  [15:0]                 hpdc_prefetcher_cachelines_i,// number of cacheline that i can prefetch. it is equal to nblocks. If the number of cachline that i can prefetch croses teh page boundry, i need to be safe       
     input  logic                  [15:0]                 hpdc_prefetcher_inflight_i, // number of inflight req
@@ -90,7 +92,8 @@ import hpdcache_pkg::*;
     //  }}}
 );
 //  }}}
-
+    // typedef logic [HPDcacheCfg.nlineWidth-1:0] hpdcache_nline_t;
+    // typedef logic [HPDcacheCfg.setWidth-1:0] hpdcache_set_t;
     //  Internal Types
     //  {{{
     typedef struct packed {
@@ -610,7 +613,7 @@ endgenerate
     //  {{{
 generate
     for (genvar i = 0; i < NUM_HW_PREFETCH; i++) begin: Engine_Run
-        assign hwpf_stride_enable[i] = hwpf_stride_base_o[i].enable;  
+        assign hwpf_stride_enable[i] = 1; //hwpf_stride_base_o[i].enable;  
             fetchflare #(
                 .CACHE_LINE_BYTES   ( CACHE_LINE_BYTES ),
                 .hpdcache_req_addr_t(hpdcache_req_addr_t),

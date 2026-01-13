@@ -111,7 +111,8 @@ module cva6_hpdcache_wrapper
 
     output logic                 dcache_mem_resp_write_ready_o,
     input  logic                 dcache_mem_resp_write_valid_i,
-    input  hpdcache_mem_resp_w_t dcache_mem_resp_write_i
+    input  hpdcache_mem_resp_w_t dcache_mem_resp_write_i,
+    output logic prefetch_ready
 );
 
   localparam int HPDCACHE_NREQUESTERS = NumPorts + 2;
@@ -138,7 +139,7 @@ module cva6_hpdcache_wrapper
 
   hwpf_stride_pkg::hwpf_stride_throttle_t [NrHwPrefetchers-1:0] hwpf_throttle_in;
   hwpf_stride_pkg::hwpf_stride_throttle_t [NrHwPrefetchers-1:0] hwpf_throttle_out;
-
+    assign prefetch_ready = dcache_req_ready[HPDCACHE_NREQUESTERS-3];
   generate
     dcache_req_i_t dcache_req_ports[NumPorts - 1];
 

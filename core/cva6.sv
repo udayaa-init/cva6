@@ -17,6 +17,7 @@
 
 module cva6
   import ariane_pkg::*;
+  import hpdcache_pkg::*;
 #(
     // CVA6 config
     parameter config_pkg::cva6_cfg_t CVA6Cfg = build_config_pkg::build_config(
@@ -377,7 +378,7 @@ module cva6
   logic             [CVA6Cfg.NrCommitPorts-1:0] commit_ack;
   logic             [CVA6Cfg.NrCommitPorts-1:0] commit_macro_ack;
 
-  localparam NumPorts = 4;
+  localparam NumPorts = 4 + 1 ;// +1 for the prefetch
 
   // CVXIF
   cvxif_req_t cvxif_req;
@@ -653,6 +654,8 @@ module cva6
   dcache_req_o_t dcache_req_ports_cache_id;
   dcache_req_i_t [1:0] dcache_req_ports_acc_cache;
   dcache_req_o_t [1:0] dcache_req_ports_cache_acc;
+  dcache_req_i_t dcache_req_ports_prefetch_cache;
+  dcache_req_o_t dcache_req_ports_cache_prefetch;
   logic dcache_commit_wbuffer_empty;
   logic dcache_commit_wbuffer_not_ni;
 
@@ -1326,6 +1329,176 @@ module cva6
       .flush_acc_i           (flush_acc)
   );
 
+  //-------------------
+  // Prefetcher
+  //------------------
+ function automatic hpdcache_pkg::hpdcache_user_cfg_t hpdcacheSetConfig();
+    hpdcache_pkg::hpdcache_user_cfg_t userCfg;
+    // userCfg.nRequesters = HPDCACHE_NREQUESTERS;
+    userCfg.paWidth = CVA6Cfg.PLEN;
+    userCfg.wordWidth = CVA6Cfg.XLEN;
+    userCfg.sets = CVA6Cfg.DCACHE_NUM_WORDS;
+    userCfg.ways = CVA6Cfg.DCACHE_SET_ASSOC;
+    userCfg.clWords = CVA6Cfg.DCACHE_LINE_WIDTH / CVA6Cfg.XLEN;
+    userCfg.reqWords = 1;
+    userCfg.reqTransIdWidth = CVA6Cfg.DcacheIdWidth;
+    userCfg.reqSrcIdWidth = 3;  // Up to 8 requesters
+    userCfg.victimSel = hpdcache_pkg::HPDCACHE_VICTIM_RANDOM;
+    userCfg.dataSetsPerRam = CVA6Cfg.DCACHE_NUM_WORDS;
+    userCfg.dataRamByteEnable = 1'b1;
+    userCfg.mshrSets = CVA6Cfg.NrLoadBufEntries < 16 ? 1 : CVA6Cfg.NrLoadBufEntries / 2;
+    userCfg.mshrWays = CVA6Cfg.NrLoadBufEntries < 16 ? CVA6Cfg.NrLoadBufEntries : 2;
+    userCfg.mshrWaysPerRamWord = CVA6Cfg.NrLoadBufEntries < 16 ? CVA6Cfg.NrLoadBufEntries : 2;
+    userCfg.mshrSetsPerRam = CVA6Cfg.NrLoadBufEntries < 16 ? 1 : CVA6Cfg.NrLoadBufEntries / 2;
+    userCfg.mshrRamByteEnable = 1'b1;
+    userCfg.mshrUseRegbank = (CVA6Cfg.NrLoadBufEntries < 16);
+    userCfg.refillCoreRspFeedthrough = 1'b1;
+    userCfg.refillFifoDepth = 2 * (CVA6Cfg.DCACHE_LINE_WIDTH / CVA6Cfg.AxiDataWidth);
+    userCfg.wbufDirEntries = CVA6Cfg.WtDcacheWbufDepth;
+    userCfg.wbufDataEntries = CVA6Cfg.WtDcacheWbufDepth;
+    userCfg.wbufWords = 1;
+    userCfg.wbufTimecntWidth = 3;
+    userCfg.rtabEntries = 4;
+    /*FIXME we should add additional CVA6 config parameters (flushEntries)*/
+    userCfg.flushEntries = CVA6Cfg.WtDcacheWbufDepth;
+    /*FIXME we should add additional CVA6 config parameters (flushFifoDepth)*/
+    userCfg.flushFifoDepth = CVA6Cfg.WtDcacheWbufDepth;
+    userCfg.memAddrWidth = CVA6Cfg.AxiAddrWidth;
+    userCfg.memIdWidth = CVA6Cfg.MEM_TID_WIDTH;
+    userCfg.memDataWidth = CVA6Cfg.AxiDataWidth;
+    userCfg.wtEn =
+        (CVA6Cfg.DCacheType == config_pkg::HPDCACHE_WT) ||
+        (CVA6Cfg.DCacheType == config_pkg::HPDCACHE_WT_WB);
+    userCfg.wbEn =
+        (CVA6Cfg.DCacheType == config_pkg::HPDCACHE_WB) ||
+        (CVA6Cfg.DCacheType == config_pkg::HPDCACHE_WT_WB);
+    return userCfg;
+  endfunction
+
+  localparam hpdcache_pkg::hpdcache_user_cfg_t HPDcacheUserCfg = hpdcacheSetConfig();
+  localparam hpdcache_pkg::hpdcache_cfg_t HPDcacheCfg = hpdcache_pkg::hpdcacheBuildConfig(
+      HPDcacheUserCfg
+  );
+  `define HPDCACHE_TYPEDEF_REQ_ATTR_T(__offset_t, __word_t, __word_be_t, __data_t, __be_t, __sid_t, __tid_t, __tag_t, __params) \
+    typedef logic       [         __params.tagWidth-1:0] __tag_t; \
+    typedef logic       [      __params.u.wordWidth-1:0] __word_t; \
+    typedef logic       [    __params.u.wordWidth/8-1:0] __word_be_t; \
+    typedef logic       [   __params.reqOffsetWidth-1:0] __offset_t; \
+    typedef __word_t    [       __params.u.reqWords-1:0] __data_t; \
+    typedef __word_be_t [       __params.u.reqWords-1:0] __be_t; \
+    typedef logic       [  __params.u.reqSrcIdWidth-1:0] __sid_t; \
+    typedef logic       [__params.u.reqTransIdWidth-1:0] __tid_t
+
+    `define HPDCACHE_DECL_REQ_T(__offset_t, __data_t, __be_t, __sid_t, __tid_t, __tag_t) \
+    struct packed { \
+        __offset_t                        addr_offset; \
+        __data_t                          wdata; \
+        hpdcache_pkg::hpdcache_req_op_t   op; \
+        __be_t                            be; \
+        hpdcache_pkg::hpdcache_req_size_t size; \
+        __sid_t                           sid; \
+        __tid_t                           tid; \
+        logic                             need_rsp; \
+        logic                             phys_indexed; \
+        __tag_t                           addr_tag; \
+        hpdcache_pkg::hpdcache_pma_t      pma; \
+    }
+
+    `define HPDCACHE_DECL_RSP_T(__data_t, __sid_t, __tid_t) \
+    struct packed { \
+        __data_t rdata; \
+        __sid_t  sid; \
+        __tid_t  tid; \
+        logic    error; \
+        logic    aborted; \
+    }
+
+    `define HPDCACHE_TYPEDEF_REQ_T(__name__, __offset_t, __data_t, __be_t, __sid_t, __tid_t, __tag_t) \
+    typedef `HPDCACHE_DECL_REQ_T(__offset_t, __data_t, __be_t, __sid_t, __tid_t, __tag_t) __name__
+
+    `define HPDCACHE_TYPEDEF_RSP_T(__name__, __data_t, __sid_t, __tid_t) \
+    typedef `HPDCACHE_DECL_RSP_T(__data_t, __sid_t, __tid_t) __name__
+
+    `HPDCACHE_TYPEDEF_REQ_ATTR_T(hpdcache_req_offset_t, hpdcache_data_word_t, hpdcache_data_be_t,
+                               hpdcache_req_data_t, hpdcache_req_be_t, hpdcache_req_sid_t,
+                               hpdcache_req_tid_t, hpdcache_tag_t, HPDcacheCfg);
+
+    `HPDCACHE_TYPEDEF_REQ_T(hpdcache_req_t, hpdcache_req_offset_t, hpdcache_req_data_t,
+                          hpdcache_req_be_t, hpdcache_req_sid_t, hpdcache_req_tid_t,
+                          hpdcache_tag_t);
+
+    `HPDCACHE_TYPEDEF_RSP_T(hpdcache_rsp_t, hpdcache_req_data_t, hpdcache_req_sid_t,
+                          hpdcache_req_tid_t);
+    logic prefetch_ready;
+    logic [CVA6Cfg.DCACHE_INDEX_WIDTH-1:0] addr_index_q;
+    logic addr_and_tag;
+    logic prefetch_req_o;
+    assign addr_and_tag = dcache_req_ports_ex_cache[1].data_req & dcache_req_ports_ex_cache[1].tag_valid;
+    hpdcache_req_t prefetch_req;
+  // dcache_req_ports_prefetch_cache
+  // dcache_req_ports_cache_prefetch
+
+  // dcache_req_ports_ex_cache
+    assign dcache_req_ports_prefetch_cache.address_index =   prefetch_req.addr_offset;
+    assign dcache_req_ports_prefetch_cache.address_tag =   prefetch_req.addr_tag ;
+    assign dcache_req_ports_prefetch_cache.data_wdata =    prefetch_req.wdata;
+    assign dcache_req_ports_prefetch_cache.data_wuser =    '0;
+    assign dcache_req_ports_prefetch_cache.data_req = prefetch_req_o   ;
+    assign dcache_req_ports_prefetch_cache.data_we =    '0;
+    assign dcache_req_ports_prefetch_cache.data_be =    '0;
+    assign dcache_req_ports_prefetch_cache.data_size =    prefetch_req.size;
+    assign dcache_req_ports_prefetch_cache.data_id =    prefetch_req.tid;
+    assign dcache_req_ports_prefetch_cache.kill_req =    '0;
+    assign dcache_req_ports_prefetch_cache.tag_valid =    prefetch_req_o;
+;
+    
+  // fetchflare_wrapper #(
+  //   .CVA6Cfg   (CVA6Cfg),
+  //   .NUM_HW_PREFETCH(1),
+  //   .NUM_SNOOP_PORTS(1),
+  //   .CACHE_LINE_BYTES(CVA6Cfg.DCACHE_LINE_WIDTH/8),
+  //   .hpdcache_tag_t(hpdcache_req_t),
+  //   .hpdcache_req_offset_t(hpdcache_req_offset_t),
+  //   .hpdcache_req_data_t(hpdcache_req_data_t),
+  //   .hpdcache_req_be_t(hpdcache_req_be_t),
+  //   .hpdcache_req_sid_t(hpdcache_req_sid_t),
+  //   .hpdcache_req_tid_t(hpdcache_req_tid_t),
+  //   .hpdcache_req_t(hpdcache_req_t),
+  //   .hpdcache_rsp_t(hpdcache_rsp_t),
+  //   .hpdcache_nline_t(logic [HPDcacheCfg.nlineWidth-1:0]),
+  //   .hpdcache_set_t(logic [HPDcacheCfg.setWidth-1:0])  
+  // )
+  // i_fetch_flare(
+  //   .clk_i,
+  //   .rst_ni,
+
+  //   // .hwpf_stride_base_o(), // remains unconnected
+  //   .hpdc_valid_i(1),
+  //   .hpdc_prefetcher_cachelines_i(1),// number of cacheline that i can prefetch. it is equal to nblocks. If the number of cachline that i can prefetch croses teh page boundry, i need to be safe       
+  //   .hpdc_prefetcher_inflight_i('0), // number of inflight req
+  //   .hpdc_prefetcher_wait_i(0), // number ccyles to wait before sending req
+  //   .hpdc_prefetcher_page_size_i(13'h0FFF),// no MMU so we can give access to entire cache size
+
+  //   .snoop_valid_i(addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid),
+  //   .snoop_addr_i(addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q}),   
+   
+  //   .hpdcache_req_sid_i('0),
+  //   .hpdcache_req_valid_o(prefetch_req_o),
+  //   .hpdcache_req_ready_i(prefetch_ready),
+  //   .hpdcache_req_o(prefetch_req), // req
+  //   .hpdcache_rsp_valid_i(dcache_req_ports_cache_prefetch.data_rvalid),
+  //   .hpdcache_rsp_i() //response, we really do not need to connect it as its response is not needed for the prefetcher
+  // );
+
+  always_ff @(posedge clk_i or negedge rst_ni) begin
+    if(rst_ni) begin
+      addr_index_q <= '0;
+    end else begin
+      if (dcache_req_ports_ex_cache[1].data_req)
+          addr_index_q <= dcache_req_ports_ex_cache[1].address_index;
+    end
+  end
+
   // -------------------
   // Cache Subsystem
   // -------------------
@@ -1347,6 +1520,7 @@ module cva6
   assign dcache_req_to_cache[2] = dcache_req_ports_acc_cache[0];
   assign dcache_req_to_cache[3] = dcache_req_ports_ex_cache[2].data_req ? dcache_req_ports_ex_cache [2] :
                                                                           dcache_req_ports_acc_cache[1];
+  assign dcache_req_to_cache[4] = dcache_req_ports_prefetch_cache;
 
   // D$ response
   // Since ZCMT is only enabled for embedded class so MMU should be disabled.
@@ -1368,6 +1542,8 @@ module cva6
     dcache_req_ports_cache_ex[2].data_gnt &= dcache_req_ports_ex_cache[2].data_req;
     dcache_req_ports_cache_acc[1].data_gnt &= !dcache_req_ports_ex_cache[2].data_req;
   end
+  assign dcache_req_ports_cache_prefetch = dcache_req_from_cache[4];
+
 
   if (CVA6Cfg.DCacheType == config_pkg::WT) begin : gen_cache_wt
     // this is a cache subsystem that is compatible with OpenPiton
@@ -1485,7 +1661,8 @@ module cva6
         .hwpf_status_o      (  /*FIXME*/),
 
         .noc_req_o (noc_req_o),
-        .noc_resp_i(noc_resp_i)
+        .noc_resp_i(noc_resp_i),
+        .prefetch_ready     (prefetch_ready)
     );
     assign inval_ready   = 1'b1;
     assign miss_vld_bits = '0;

@@ -128,7 +128,7 @@ ${CVA6_REPO_DIR}/vendor/pulp-platform/common_cells/src/exp_backoff.sv
 // Common Cells for example coprocessor
 ${CVA6_REPO_DIR}/vendor/pulp-platform/common_cells/src/counter.sv
 ${CVA6_REPO_DIR}/vendor/pulp-platform/common_cells/src/delta_counter.sv
-
+${CVA6_REPO_DIR}/core/cache_subsystem/hpdcache/rtl/src/hpdcache_pkg.sv
 // Top-level source files (not necessarily instantiated at the top of the cva6).
 ${CVA6_REPO_DIR}/core/cva6.sv
 ${CVA6_REPO_DIR}/core/cva6_rvfi_probes.sv
@@ -229,4 +229,13 @@ ${CVA6_REPO_DIR}/core/cva6_mmu/cva6_ptw.sv
 ${CVA6_REPO_DIR}/core/cva6_mmu/cva6_tlb.sv
 ${CVA6_REPO_DIR}/core/cva6_mmu/cva6_shared_tlb.sv
 
+// Prefetch
+
+${CVA6_REPO_DIR}/core/cache_subsystem/fetchflare/fetchflare_arb.sv
+${CVA6_REPO_DIR}/core/cache_subsystem/fetchflare/fetchflare_arbiter_pref.sv
+${CVA6_REPO_DIR}/core/cache_subsystem/fetchflare/fetchflare_bram_based_fifo.sv
+${CVA6_REPO_DIR}/core/cache_subsystem/fetchflare/fetchflare_pkg.sv
+${CVA6_REPO_DIR}/core/cache_subsystem/fetchflare/fetchflare_thermo_gen_pref.sv
+${CVA6_REPO_DIR}/core/cache_subsystem/fetchflare/fetchflare_wrapper.sv
+${CVA6_REPO_DIR}/core/cache_subsystem/fetchflare/fetchflare.sv
 // end of manifest
