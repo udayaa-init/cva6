@@ -138,10 +138,10 @@ module cva6_hpdcache_wrapper
 
   hwpf_stride_pkg::hwpf_stride_throttle_t [NrHwPrefetchers-1:0] hwpf_throttle_in;
   hwpf_stride_pkg::hwpf_stride_throttle_t [NrHwPrefetchers-1:0] hwpf_throttle_out;
+  dcache_req_i_t dcache_req_ports[NumPorts - 1];
   generate
-    dcache_req_i_t dcache_req_ports[NumPorts - 1];
 
-    for (genvar r = 0; r < (NumPorts - 1); r++) begin : gen_cva6_hpdcache_load_if_adapter
+    for (genvar r = 0; r < (NumPorts - 2); r++) begin : gen_cva6_hpdcache_load_if_adapter
       assign dcache_req_ports[r] = dcache_req_ports_i[r];
 
       cva6_hpdcache_if_adapter #(
@@ -181,6 +181,44 @@ module cva6_hpdcache_wrapper
           .hpdcache_rsp_i      (dcache_rsp[r])
       );
     end
+    assign dcache_req_ports[NumPorts - 2] = dcache_req_ports_i[NumPorts - 1];
+
+      cva6_hpdcache_if_adapter #(
+          .CVA6Cfg              (CVA6Cfg),
+          .HPDcacheCfg          (HPDcacheCfg),
+          .hpdcache_tag_t       (hpdcache_tag_t),
+          .hpdcache_req_offset_t(hpdcache_req_offset_t),
+          .hpdcache_req_sid_t   (hpdcache_req_sid_t),
+          .hpdcache_req_t       (hpdcache_req_t),
+          .hpdcache_rsp_t       (hpdcache_rsp_t),
+          .dcache_req_i_t       (dcache_req_i_t),
+          .dcache_req_o_t       (dcache_req_o_t),
+          .InvalidateOnFlush    (1'b0),
+          .IsLoadPort           (1'b1)
+      ) i_cva6_hpdcache_load_if_adapter_prefetch (
+          .clk_i,
+          .rst_ni,
+
+          .hpdcache_req_sid_i(hpdcache_req_sid_t'(NumPorts - 1)),
+
+          .cva6_req_i     (dcache_req_ports[NumPorts - 2]),
+          .cva6_req_o     (dcache_req_ports_o[NumPorts - 1]),
+          .cva6_amo_req_i ('0),
+          .cva6_amo_resp_o(  /* unused */),
+
+          .cva6_dcache_flush_i    (1'b0),
+          .cva6_dcache_flush_ack_o(  /* unused */),
+
+          .hpdcache_req_valid_o(dcache_req_valid[NumPorts - 1]),
+          .hpdcache_req_ready_i(dcache_req_ready[NumPorts - 1]),
+          .hpdcache_req_o      (dcache_req[NumPorts - 1]),
+          .hpdcache_req_abort_o(dcache_req_abort[NumPorts - 1]),
+          .hpdcache_req_tag_o  (dcache_req_tag[NumPorts - 1]),
+          .hpdcache_req_pma_o  (dcache_req_pma[NumPorts - 1]),
+
+          .hpdcache_rsp_valid_i(dcache_rsp_valid[NumPorts - 1]),
+          .hpdcache_rsp_i      (dcache_rsp[NumPorts - 1])
+      );
 
     cva6_hpdcache_if_adapter #(
         .CVA6Cfg              (CVA6Cfg),
@@ -198,25 +236,25 @@ module cva6_hpdcache_wrapper
         .clk_i,
         .rst_ni,
 
-        .hpdcache_req_sid_i(hpdcache_req_sid_t'(NumPorts - 1)),
+        .hpdcache_req_sid_i(hpdcache_req_sid_t'(NumPorts - 2)),
 
-        .cva6_req_i     (dcache_req_ports_i[NumPorts-1]),
-        .cva6_req_o     (dcache_req_ports_o[NumPorts-1]),
+        .cva6_req_i     (dcache_req_ports_i[NumPorts-2]),
+        .cva6_req_o     (dcache_req_ports_o[NumPorts-2]),
         .cva6_amo_req_i (dcache_amo_req_i),
         .cva6_amo_resp_o(dcache_amo_resp_o),
 
         .cva6_dcache_flush_i    (dcache_flush_i),
         .cva6_dcache_flush_ack_o(dcache_flush_ack_o),
 
-        .hpdcache_req_valid_o(dcache_req_valid[NumPorts-1]),
-        .hpdcache_req_ready_i(dcache_req_ready[NumPorts-1]),
-        .hpdcache_req_o      (dcache_req[NumPorts-1]),
-        .hpdcache_req_abort_o(dcache_req_abort[NumPorts-1]),
-        .hpdcache_req_tag_o  (dcache_req_tag[NumPorts-1]),
-        .hpdcache_req_pma_o  (dcache_req_pma[NumPorts-1]),
+        .hpdcache_req_valid_o(dcache_req_valid[NumPorts-2]),
+        .hpdcache_req_ready_i(dcache_req_ready[NumPorts-2]),
+        .hpdcache_req_o      (dcache_req[NumPorts-2]),
+        .hpdcache_req_abort_o(dcache_req_abort[NumPorts-2]),
+        .hpdcache_req_tag_o  (dcache_req_tag[NumPorts-2]),
+        .hpdcache_req_pma_o  (dcache_req_pma[NumPorts-2]),
 
-        .hpdcache_rsp_valid_i(dcache_rsp_valid[NumPorts-1]),
-        .hpdcache_rsp_i      (dcache_rsp[NumPorts-1])
+        .hpdcache_rsp_valid_i(dcache_rsp_valid[NumPorts-2]),
+        .hpdcache_rsp_i      (dcache_rsp[NumPorts-2])
     );
 
 `ifdef HPDCACHE_ENABLE_CMO

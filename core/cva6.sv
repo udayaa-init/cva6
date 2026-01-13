@@ -1443,7 +1443,7 @@ module cva6
     assign dcache_req_ports_prefetch_cache.address_tag =   prefetch_req.addr_tag ;
     assign dcache_req_ports_prefetch_cache.data_wdata =    prefetch_req.wdata;
     assign dcache_req_ports_prefetch_cache.data_wuser =    '0;
-    assign dcache_req_ports_prefetch_cache.data_req = prefetch_req_o   ;
+    assign dcache_req_ports_prefetch_cache.data_req = prefetch_req_o ;
     assign dcache_req_ports_prefetch_cache.data_we =    '0;
     assign dcache_req_ports_prefetch_cache.data_be =    '0;
     assign dcache_req_ports_prefetch_cache.data_size =    prefetch_req.size;
@@ -1473,18 +1473,18 @@ module cva6
     .rst_ni,
 
     // .hwpf_stride_base_o(), // remains unconnected
-    .hpdc_valid_i(1),
-    .hpdc_prefetcher_cachelines_i(1),// number of cacheline that i can prefetch. it is equal to nblocks. If the number of cachline that i can prefetch croses teh page boundry, i need to be safe       
+    .hpdc_valid_i(0),
+    .hpdc_prefetcher_cachelines_i(8),// number of cacheline that i can prefetch. it is equal to nblocks. If the number of cachline that i can prefetch croses teh page boundry, i need to be safe       
     .hpdc_prefetcher_inflight_i('0), // number of inflight req
     .hpdc_prefetcher_wait_i(0), // number ccyles to wait before sending req
     .hpdc_prefetcher_page_size_i(13'h0FFF),// no MMU so we can give access to entire cache size
 
-    .snoop_valid_i(addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid),
+    .snoop_valid_i((addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid) && dcache_req_ports_ex_cache[1].address_tag > 'h80000 ),
     .snoop_addr_i(addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q}),   
    
-    .hpdcache_req_sid_i('0),
+    .hpdcache_req_sid_i(NumPorts-1),
     .hpdcache_req_valid_o(prefetch_req_o),
-    .hpdcache_req_ready_i(!dcache_req_ports_cache_prefetch.data_gnt),//prefetch_ready
+    .hpdcache_req_ready_i(dcache_req_ports_cache_prefetch.data_gnt),//prefetch_ready
     .hpdcache_req_o(prefetch_req), // req
     .hpdcache_rsp_valid_i(dcache_req_ports_cache_prefetch.data_rvalid),
     .hpdcache_rsp_i() //response, we really do not need to connect it as its response is not needed for the prefetcher

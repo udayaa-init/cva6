@@ -187,7 +187,7 @@ import hpdcache_pkg::*;
     always @(posedge clk_i or negedge rst_ni) begin
         if (~rst_ni) begin
             hpdc_prefetcher_cachelines_r        <= 16'h8;         
-            hpdc_prefetcher_inflight_r          <= 16'h1; 
+            hpdc_prefetcher_inflight_r          <= 16'h0; 
             hpdc_prefetcher_wait_r              <= 16'h0; 
             engine_rst_n                        <= 1'b0;
         end else begin
@@ -204,7 +204,7 @@ import hpdcache_pkg::*;
 
 always @(posedge clk_i or negedge rst_ni) begin
         if (~rst_ni) begin
-            hpdc_prefetcher_page_size_r        <= 13'h1000;         
+            hpdc_prefetcher_page_size_r        <= 13'h1FFF;         
         end else if(hpdc_valid_i) 
             hpdc_prefetcher_page_size_r        <= hpdc_prefetcher_page_size_i;
 end  
