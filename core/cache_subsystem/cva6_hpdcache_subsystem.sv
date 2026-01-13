@@ -124,9 +124,8 @@ module cva6_hpdcache_subsystem
     // TO_BE_COMPLETED - TO_BE_COMPLETED
     output logic [NrHwPrefetchers-1:0][63:0] hwpf_throttle_o,
     // TO_BE_COMPLETED - TO_BE_COMPLETED
-    output logic [               63:0]       hwpf_status_o,
+    output logic [               63:0]       hwpf_status_o
     //  }}}
-    output logic prefetch_ready
 );
   //  }}}
 
@@ -350,8 +349,7 @@ module cva6_hpdcache_subsystem
 
       .dcache_mem_resp_write_ready_o(dcache_write_resp_ready),
       .dcache_mem_resp_write_valid_i(dcache_write_resp_valid),
-      .dcache_mem_resp_write_i(dcache_write_resp),
-      .prefetch_ready
+      .dcache_mem_resp_write_i(dcache_write_resp)
   );
 
   //  AXI arbiter instantiation

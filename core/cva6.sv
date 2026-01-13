@@ -378,7 +378,7 @@ module cva6
   logic             [CVA6Cfg.NrCommitPorts-1:0] commit_ack;
   logic             [CVA6Cfg.NrCommitPorts-1:0] commit_macro_ack;
 
-  localparam NumPorts = 4 + 1 ;// +1 for the prefetch
+  localparam NumPorts = 4 + 1;// +1 for the prefetch
 
   // CVXIF
   cvxif_req_t cvxif_req;
@@ -1450,45 +1450,45 @@ module cva6
     assign dcache_req_ports_prefetch_cache.data_id =    prefetch_req.tid;
     assign dcache_req_ports_prefetch_cache.kill_req =    '0;
     assign dcache_req_ports_prefetch_cache.tag_valid =    prefetch_req_o;
-;
+
     
-  // fetchflare_wrapper #(
-  //   .CVA6Cfg   (CVA6Cfg),
-  //   .NUM_HW_PREFETCH(1),
-  //   .NUM_SNOOP_PORTS(1),
-  //   .CACHE_LINE_BYTES(CVA6Cfg.DCACHE_LINE_WIDTH/8),
-  //   .hpdcache_tag_t(hpdcache_req_t),
-  //   .hpdcache_req_offset_t(hpdcache_req_offset_t),
-  //   .hpdcache_req_data_t(hpdcache_req_data_t),
-  //   .hpdcache_req_be_t(hpdcache_req_be_t),
-  //   .hpdcache_req_sid_t(hpdcache_req_sid_t),
-  //   .hpdcache_req_tid_t(hpdcache_req_tid_t),
-  //   .hpdcache_req_t(hpdcache_req_t),
-  //   .hpdcache_rsp_t(hpdcache_rsp_t),
-  //   .hpdcache_nline_t(logic [HPDcacheCfg.nlineWidth-1:0]),
-  //   .hpdcache_set_t(logic [HPDcacheCfg.setWidth-1:0])  
-  // )
-  // i_fetch_flare(
-  //   .clk_i,
-  //   .rst_ni,
+  fetchflare_wrapper #(
+    .CVA6Cfg   (CVA6Cfg),
+    .NUM_HW_PREFETCH(1),
+    .NUM_SNOOP_PORTS(1),
+    .CACHE_LINE_BYTES(CVA6Cfg.DCACHE_LINE_WIDTH/8),
+    .hpdcache_tag_t(hpdcache_req_t),
+    .hpdcache_req_offset_t(hpdcache_req_offset_t),
+    .hpdcache_req_data_t(hpdcache_req_data_t),
+    .hpdcache_req_be_t(hpdcache_req_be_t),
+    .hpdcache_req_sid_t(hpdcache_req_sid_t),
+    .hpdcache_req_tid_t(hpdcache_req_tid_t),
+    .hpdcache_req_t(hpdcache_req_t),
+    .hpdcache_rsp_t(hpdcache_rsp_t),
+    .hpdcache_nline_t(logic [HPDcacheCfg.nlineWidth-1:0]),
+    .hpdcache_set_t(logic [HPDcacheCfg.setWidth-1:0])  
+  )
+  i_fetch_flare(
+    .clk_i,
+    .rst_ni,
 
-  //   // .hwpf_stride_base_o(), // remains unconnected
-  //   .hpdc_valid_i(1),
-  //   .hpdc_prefetcher_cachelines_i(1),// number of cacheline that i can prefetch. it is equal to nblocks. If the number of cachline that i can prefetch croses teh page boundry, i need to be safe       
-  //   .hpdc_prefetcher_inflight_i('0), // number of inflight req
-  //   .hpdc_prefetcher_wait_i(0), // number ccyles to wait before sending req
-  //   .hpdc_prefetcher_page_size_i(13'h0FFF),// no MMU so we can give access to entire cache size
+    // .hwpf_stride_base_o(), // remains unconnected
+    .hpdc_valid_i(1),
+    .hpdc_prefetcher_cachelines_i(1),// number of cacheline that i can prefetch. it is equal to nblocks. If the number of cachline that i can prefetch croses teh page boundry, i need to be safe       
+    .hpdc_prefetcher_inflight_i('0), // number of inflight req
+    .hpdc_prefetcher_wait_i(0), // number ccyles to wait before sending req
+    .hpdc_prefetcher_page_size_i(13'h0FFF),// no MMU so we can give access to entire cache size
 
-  //   .snoop_valid_i(addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid),
-  //   .snoop_addr_i(addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q}),   
+    .snoop_valid_i(addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid),
+    .snoop_addr_i(addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q}),   
    
-  //   .hpdcache_req_sid_i('0),
-  //   .hpdcache_req_valid_o(prefetch_req_o),
-  //   .hpdcache_req_ready_i(prefetch_ready),
-  //   .hpdcache_req_o(prefetch_req), // req
-  //   .hpdcache_rsp_valid_i(dcache_req_ports_cache_prefetch.data_rvalid),
-  //   .hpdcache_rsp_i() //response, we really do not need to connect it as its response is not needed for the prefetcher
-  // );
+    .hpdcache_req_sid_i('0),
+    .hpdcache_req_valid_o(prefetch_req_o),
+    .hpdcache_req_ready_i(!dcache_req_ports_cache_prefetch.data_gnt),//prefetch_ready
+    .hpdcache_req_o(prefetch_req), // req
+    .hpdcache_rsp_valid_i(dcache_req_ports_cache_prefetch.data_rvalid),
+    .hpdcache_rsp_i() //response, we really do not need to connect it as its response is not needed for the prefetcher
+  );
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if(rst_ni) begin
@@ -1661,8 +1661,7 @@ module cva6
         .hwpf_status_o      (  /*FIXME*/),
 
         .noc_req_o (noc_req_o),
-        .noc_resp_i(noc_resp_i),
-        .prefetch_ready     (prefetch_ready)
+        .noc_resp_i(noc_resp_i)
     );
     assign inval_ready   = 1'b1;
     assign miss_vld_bits = '0;
