@@ -1479,7 +1479,7 @@ module cva6
     .hpdc_prefetcher_wait_i(0), // number ccyles to wait before sending req
     .hpdc_prefetcher_page_size_i(13'h0FFF),// no MMU so we can give access to entire cache size
 
-    .snoop_valid_i((addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid) && dcache_req_ports_ex_cache[1].address_tag > 'h80000 ),
+    .snoop_valid_i((addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid)/* && dcache_req_ports_ex_cache[1].address_tag > 'h80000*/ ),
     .snoop_addr_i(addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q}),   
    
     .hpdcache_req_sid_i(NumPorts-1),
@@ -1489,7 +1489,12 @@ module cva6
     .hpdcache_rsp_valid_i(dcache_req_ports_cache_prefetch.data_rvalid),
     .hpdcache_rsp_i() //response, we really do not need to connect it as its response is not needed for the prefetcher
   );
-
+    always_comb begin
+        // if(prefetch_req_o) $display("requested addres %0h \n",{prefetch_req.addr_tag,prefetch_req.addr_offset});
+    end
+    always_comb begin
+        // if((addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid)) $display("From Load %0h \n",addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q});
+    end
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if(rst_ni) begin
       addr_index_q <= '0;
