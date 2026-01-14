@@ -65,7 +65,7 @@ package cva6_config_pkg;
 
   localparam CVA6ConfigPerfCounterEn = 0;
 
-  localparam config_pkg::cache_type_t CVA6ConfigDcacheType = config_pkg::WT;
+  localparam config_pkg::cache_type_t CVA6ConfigDcacheType = config_pkg::HPDCACHE_WT;
 
   localparam CVA6ConfigMmuPresent = 1;
 
