@@ -374,7 +374,7 @@ begin : Match
                 STRIDE_DETECTION: begin
                     if (prefetcher_lut[matched_index].stride + prefetcher_lut[matched_index].index == snoop_addr_i[0][INDEX_WIDTH - 1:0]) begin
                         prefetcher_lut_next[matched_index].index = snoop_addr_i[0][INDEX_WIDTH - 1:0];
-                        prefetcher_lut_next[matched_index].training_mode = HIT3;
+                        prefetcher_lut_next[matched_index].training_mode = HIT1;
                     end 
                     else begin
                         prefetcher_lut_next[matched_index].stride = snoop_addr_i[0][INDEX_WIDTH - 1:0] - prefetcher_lut[matched_index].index;

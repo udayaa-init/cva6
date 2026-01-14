@@ -1499,10 +1499,10 @@ module cva6
         // if((addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid)) $display("From Load %0h \n",addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q});
     end
     always_ff @(posedge clk_i) begin
-       if({dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index} =={prefetch_req.addr_tag,prefetch_req.addr_offset} ) $display(" Same time \n");
+       if(prefetch_req_o && {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index} =={prefetch_req.addr_tag,prefetch_req.addr_offset} ) $display(" Same time \n");
     end
   initial begin
-    if(prefetch_req_o)$display(" THE OFFSET SIZE %0d AND TAG SIZE %0d",$bits(hpdcache_req_offset_t), $bits(hpdcache_tag_t) );
+    $display(" THE OFFSET SIZE %0d AND TAG SIZE %0d",$bits(hpdcache_req_offset_t), $bits(hpdcache_tag_t) );
   end
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if(rst_ni) begin
