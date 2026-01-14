@@ -186,7 +186,7 @@ import hpdcache_pkg::*;
 //**********************************************************************************************************
     always @(posedge clk_i or negedge rst_ni) begin
         if (~rst_ni) begin
-            hpdc_prefetcher_cachelines_r        <= 16'h8;         
+            hpdc_prefetcher_cachelines_r        <= 16'h0;         
             hpdc_prefetcher_inflight_r          <= 16'h0; 
             hpdc_prefetcher_wait_r              <= 16'h0; 
             engine_rst_n                        <= 1'b0;
@@ -374,7 +374,7 @@ begin : Match
                 STRIDE_DETECTION: begin
                     if (prefetcher_lut[matched_index].stride + prefetcher_lut[matched_index].index == snoop_addr_i[0][INDEX_WIDTH - 1:0]) begin
                         prefetcher_lut_next[matched_index].index = snoop_addr_i[0][INDEX_WIDTH - 1:0];
-                        prefetcher_lut_next[matched_index].training_mode = HIT1;
+                        prefetcher_lut_next[matched_index].training_mode = HIT3;
                     end 
                     else begin
                         prefetcher_lut_next[matched_index].stride = snoop_addr_i[0][INDEX_WIDTH - 1:0] - prefetcher_lut[matched_index].index;

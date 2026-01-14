@@ -1443,13 +1443,13 @@ module cva6
     assign dcache_req_ports_prefetch_cache.address_tag =   prefetch_req.addr_tag ;
     assign dcache_req_ports_prefetch_cache.data_wdata =    prefetch_req.wdata;
     assign dcache_req_ports_prefetch_cache.data_wuser =    '0;
-    assign dcache_req_ports_prefetch_cache.data_req = prefetch_req_o ;
+    assign dcache_req_ports_prefetch_cache.data_req = prefetch_req_o/* && (({prefetch_req.addr_tag, prefetch_req.addr_offset}) >0 )*/  ;
     assign dcache_req_ports_prefetch_cache.data_we =    '0;
     assign dcache_req_ports_prefetch_cache.data_be =    '0;
     assign dcache_req_ports_prefetch_cache.data_size =    prefetch_req.size;
     assign dcache_req_ports_prefetch_cache.data_id =    prefetch_req.tid;
     assign dcache_req_ports_prefetch_cache.kill_req =    '0;
-    assign dcache_req_ports_prefetch_cache.tag_valid =    prefetch_req_o;
+    assign dcache_req_ports_prefetch_cache.tag_valid =    prefetch_req_o /*&& (({prefetch_req.addr_tag, prefetch_req.addr_offset}) >0)*/;
 
     
   fetchflare_wrapper #(
@@ -1457,7 +1457,7 @@ module cva6
     .NUM_HW_PREFETCH(1),
     .NUM_SNOOP_PORTS(1),
     .CACHE_LINE_BYTES(CVA6Cfg.DCACHE_LINE_WIDTH/8),
-    .hpdcache_tag_t(hpdcache_req_t),
+    .hpdcache_tag_t(hpdcache_tag_t),
     .hpdcache_req_offset_t(hpdcache_req_offset_t),
     .hpdcache_req_data_t(hpdcache_req_data_t),
     .hpdcache_req_be_t(hpdcache_req_be_t),
@@ -1489,12 +1489,21 @@ module cva6
     .hpdcache_rsp_valid_i(dcache_req_ports_cache_prefetch.data_rvalid),
     .hpdcache_rsp_i() //response, we really do not need to connect it as its response is not needed for the prefetcher
   );
+  logic [$bits({prefetch_req.addr_tag,prefetch_req.addr_offset})-1:0] last_prefetch_addr_q;
     always_comb begin
         // if(prefetch_req_o) $display("requested addres %0h \n",{prefetch_req.addr_tag,prefetch_req.addr_offset});
+        // if(last_prefetch_addr_q !={prefetch_req.addr_tag,prefetch_req.addr_offset} && {prefetch_req.addr_tag,prefetch_req.addr_offset}>0 ) $display("requested addres %0h \n",{prefetch_req.addr_tag,prefetch_req.addr_offset});
+
     end
     always_comb begin
         // if((addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid)) $display("From Load %0h \n",addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q});
     end
+    always_ff @(posedge clk_i) begin
+       if({dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index} =={prefetch_req.addr_tag,prefetch_req.addr_offset} ) $display(" Same time \n");
+    end
+  initial begin
+    if(prefetch_req_o)$display(" THE OFFSET SIZE %0d AND TAG SIZE %0d",$bits(hpdcache_req_offset_t), $bits(hpdcache_tag_t) );
+  end
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if(rst_ni) begin
       addr_index_q <= '0;
