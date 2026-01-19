@@ -1430,10 +1430,11 @@ module cva6
     `HPDCACHE_TYPEDEF_RSP_T(hpdcache_rsp_t, hpdcache_req_data_t, hpdcache_req_sid_t,
                           hpdcache_req_tid_t);
     logic prefetch_ready;
-    logic [CVA6Cfg.DCACHE_INDEX_WIDTH-1:0] addr_index_q;
+    logic [$bits(dcache_req_ports_ex_cache[1].address_index)-1:0] addr_index_q, addr_index_d;
+    logic[$bits({dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index})-1:0] last_snoop_addr_q, last_snoop_addr_d , address;
     logic addr_and_tag;
     logic prefetch_req_o;
-    assign addr_and_tag = dcache_req_ports_ex_cache[1].data_req & dcache_req_ports_ex_cache[1].tag_valid;
+    assign addr_and_tag = dcache_req_ports_ex_cache[1].data_req && dcache_req_ports_cache_ex[1].data_gnt &&  dcache_req_ports_ex_cache[1].tag_valid;
     hpdcache_req_t prefetch_req;
   // dcache_req_ports_prefetch_cache
   // dcache_req_ports_cache_prefetch
@@ -1441,7 +1442,7 @@ module cva6
   // dcache_req_ports_ex_cache
     assign dcache_req_ports_prefetch_cache.address_index =   prefetch_req.addr_offset;
     assign dcache_req_ports_prefetch_cache.address_tag =   prefetch_req.addr_tag ;
-    assign dcache_req_ports_prefetch_cache.data_wdata =    prefetch_req.wdata;
+    assign dcache_req_ports_prefetch_cache.data_wdata =   '0;// prefetch_req.wdata;
     assign dcache_req_ports_prefetch_cache.data_wuser =    '0;
     assign dcache_req_ports_prefetch_cache.data_req = prefetch_req_o/* && (({prefetch_req.addr_tag, prefetch_req.addr_offset}) >0 )*/  ;
     assign dcache_req_ports_prefetch_cache.data_we =    '0;
@@ -1451,7 +1452,11 @@ module cva6
     assign dcache_req_ports_prefetch_cache.kill_req =    '0;
     assign dcache_req_ports_prefetch_cache.tag_valid =    prefetch_req_o /*&& (({prefetch_req.addr_tag, prefetch_req.addr_offset}) >0)*/;
 
-    
+    logic change;
+    assign change = last_snoop_addr_q != (addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}
+                                                       :{dcache_req_ports_ex_cache[1].address_tag, addr_index_q});
+    assign address = addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}
+                                                       :{dcache_req_ports_ex_cache[1].address_tag, addr_index_q};
   fetchflare_wrapper #(
     .CVA6Cfg   (CVA6Cfg),
     .NUM_HW_PREFETCH(1),
@@ -1477,12 +1482,12 @@ module cva6
     .hpdc_prefetcher_cachelines_i(8),// number of cacheline that i can prefetch. it is equal to nblocks. If the number of cachline that i can prefetch croses teh page boundry, i need to be safe       
     .hpdc_prefetcher_inflight_i('0), // number of inflight req
     .hpdc_prefetcher_wait_i(0), // number ccyles to wait before sending req
-    .hpdc_prefetcher_page_size_i(13'h0FFF),// no MMU so we can give access to entire cache size
+    .hpdc_prefetcher_page_size_i(13'h1FFF),// no MMU so we can give access to entire cache size
 
-    .snoop_valid_i((addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid)/* && dcache_req_ports_ex_cache[1].address_tag > 'h80000*/ ),
-    .snoop_addr_i(addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q}),   
+    .snoop_valid_i( (addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid) && ( change) && address>= 64'h8000_0000 ), //dcache_req_ports_ex_cache[1].data_req && dcache_req_ports_cache_ex[1].data_gnt
+    .snoop_addr_i( address),//{dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}),   
    
-    .hpdcache_req_sid_i(NumPorts-1),
+    .hpdcache_req_sid_i(hpdcache_req_sid_t'(NumPorts - 1)),
     .hpdcache_req_valid_o(prefetch_req_o),
     .hpdcache_req_ready_i(dcache_req_ports_cache_prefetch.data_gnt),//prefetch_ready
     .hpdcache_req_o(prefetch_req), // req
@@ -1495,21 +1500,40 @@ module cva6
         // if(last_prefetch_addr_q !={prefetch_req.addr_tag,prefetch_req.addr_offset} && {prefetch_req.addr_tag,prefetch_req.addr_offset}>0 ) $display("requested addres %0h \n",{prefetch_req.addr_tag,prefetch_req.addr_offset});
 
     end
-    always_comb begin
-        // if((addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid)) $display("From Load %0h \n",addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}: {dcache_req_ports_ex_cache[1].address_tag, addr_index_q});
-    end
     always_ff @(posedge clk_i) begin
-       if(prefetch_req_o && {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index} =={prefetch_req.addr_tag,prefetch_req.addr_offset} ) $display(" Same time \n");
-    end
+      // if($time >='d434137-100 && prefetch_req_o) 
+      //   $display("Time = %0t Addr from prefetch_o %0h",$time , {prefetch_req.addr_tag,prefetch_req.addr_offset});
+      // // if(dcache_req_ports_cache_ex[1].data_rvalid) $display("TIME = %0t OP Data is %0h ",$time, dcache_req_ports_cache_ex[1].data_rdata);
+        
+      // // if(dcache_req_ports_ex_cache[1].tag_valid && change)
+      // //   $display("Time = %0t actual snoop %0h  \n",$time, addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}
+      // //                                                  :{dcache_req_ports_ex_cache[1].address_tag, addr_index_q} );
+      // if($time >='d434137-100 && (addr_and_tag || dcache_req_ports_ex_cache[1].tag_valid) && change) $display("Time = %0t After time  actual snoop %0h  \n",$time,addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}
+      //                                                  :{dcache_req_ports_ex_cache[1].address_tag, addr_index_q});
+      // if(load_exception_ex_id.valid) $display("THE LOAD EXCEPTION %d", load_exception_ex_id.cause);
+      // if($time >='d434137-100 && dcache_req_ports_cache_ex[1].data_gnt) $display("Granted to 1");
+      // if($time >='d434137-100 && dcache_req_ports_cache_ex[1].data_rvalid) $display("Data valid to 1");
+      // if($time >='d434137-100 && dcache_req_ports_cache_ex[2].data_gnt) $display("Granted to 2");
+      end
+
   initial begin
     $display(" THE OFFSET SIZE %0d AND TAG SIZE %0d",$bits(hpdcache_req_offset_t), $bits(hpdcache_tag_t) );
   end
+  always_comb begin
+      addr_index_d = addr_index_q;
+      if(dcache_req_ports_ex_cache[1].data_req && dcache_req_ports_cache_ex[1].data_gnt)
+        addr_index_d = dcache_req_ports_ex_cache[1].address_index;
+
+      last_snoop_addr_d = addr_and_tag ? {dcache_req_ports_ex_cache[1].address_tag, dcache_req_ports_ex_cache[1].address_index}
+                                                       :{dcache_req_ports_ex_cache[1].address_tag, addr_index_q};
+  end
   always_ff @(posedge clk_i or negedge rst_ni) begin
-    if(rst_ni) begin
+    if(!rst_ni) begin
       addr_index_q <= '0;
+      last_snoop_addr_q <= '0;
     end else begin
-      if (dcache_req_ports_ex_cache[1].data_req)
-          addr_index_q <= dcache_req_ports_ex_cache[1].address_index;
+      addr_index_q <= addr_index_d;
+      last_snoop_addr_q <= last_snoop_addr_d; 
     end
   end
 

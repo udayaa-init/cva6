@@ -23,7 +23,7 @@ module cva6_hpdcache_if_adapter
     parameter type dcache_req_i_t = logic,
     parameter type dcache_req_o_t = logic,
     parameter bit InvalidateOnFlush = 1'b0,
-    parameter bit IsLoadPort = 1'b1
+    parameter bit[1:0] IsLoadPort = 2'b01
 )
 //  }}}
 
@@ -77,7 +77,7 @@ module cva6_hpdcache_if_adapter
   generate
     //  LOAD request
     //  {{{
-    if (IsLoadPort == 1'b1) begin : load_port_gen
+    if (IsLoadPort == 2'b01) begin : load_port_gen
       assign hpdcache_req_is_uncacheable = !config_pkg::is_inside_cacheable_regions(
           CVA6Cfg,
           {
@@ -126,6 +126,53 @@ module cva6_hpdcache_if_adapter
     end  //  }}}
 
          //  {{{
+    else if (IsLoadPort == 2'b11) begin : prefetch_load_port_gen
+      assign hpdcache_req_is_uncacheable = !config_pkg::is_inside_cacheable_regions(
+          CVA6Cfg,
+          {
+            {64 - CVA6Cfg.DCACHE_TAG_WIDTH{1'b0}}
+            , cva6_req_i.address_tag
+            , {CVA6Cfg.DCACHE_INDEX_WIDTH{1'b0}}
+          }
+      );
+
+      //    Request forwarding
+      assign hpdcache_req_valid_o = cva6_req_i.data_req;
+      assign hpdcache_req.addr_offset = cva6_req_i.address_index;
+      assign hpdcache_req.wdata = '0;
+      assign hpdcache_req.op = hpdcache_pkg::HPDCACHE_REQ_CMO_PREFETCH;
+      assign hpdcache_req.be = cva6_req_i.data_be;
+      assign hpdcache_req.size = '0;
+      assign hpdcache_req.sid = hpdcache_req_sid_i;
+      assign hpdcache_req.tid = cva6_req_i.data_id;
+      assign hpdcache_req.need_rsp = 1'b1;
+      assign hpdcache_req.phys_indexed = 1'b1;
+      assign hpdcache_req.addr_tag = cva6_req_i.address_tag;  // unused on virtually indexed request
+      assign hpdcache_req.pma.uncacheable = 1'b0;
+      assign hpdcache_req.pma.io = 1'b0;
+      assign hpdcache_req.pma.wr_policy_hint = hpdcache_pkg::HPDCACHE_WR_POLICY_AUTO;
+
+      assign hpdcache_req_abort_o = cva6_req_i.kill_req;
+      assign hpdcache_req_tag_o = cva6_req_i.address_tag;
+      assign hpdcache_req_pma_o.uncacheable = hpdcache_req_is_uncacheable;
+      assign hpdcache_req_pma_o.io = 1'b0;
+      assign hpdcache_req_pma_o.wr_policy_hint = hpdcache_pkg::HPDCACHE_WR_POLICY_AUTO;
+
+      //    Response forwarding
+      assign cva6_req_o.data_rvalid = hpdcache_rsp_valid_i;
+      assign cva6_req_o.data_rdata = hpdcache_rsp_i.rdata;
+      assign cva6_req_o.data_rid = hpdcache_rsp_i.tid;
+      assign cva6_req_o.data_gnt = hpdcache_req_ready_i;
+
+      //  Assertions
+      //  {{{
+      //    pragma translate_off
+      flush_on_load_port_assert :
+      assert property (@(posedge clk_i) disable iff (rst_ni !== 1'b1) (cva6_dcache_flush_i == 1'b0))
+      else $error("Flush unsupported on load adapters");
+      //    pragma translate_on
+      //  }}}
+    end 
     else begin : store_amo_gen
       //  STORE/AMO request
       logic                 [63:0] amo_addr;

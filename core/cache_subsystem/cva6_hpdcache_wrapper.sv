@@ -155,7 +155,7 @@ module cva6_hpdcache_wrapper
           .dcache_req_i_t       (dcache_req_i_t),
           .dcache_req_o_t       (dcache_req_o_t),
           .InvalidateOnFlush    (1'b0),
-          .IsLoadPort           (1'b1)
+          .IsLoadPort           (2'b01)
       ) i_cva6_hpdcache_load_if_adapter (
           .clk_i,
           .rst_ni,
@@ -194,14 +194,14 @@ module cva6_hpdcache_wrapper
           .dcache_req_i_t       (dcache_req_i_t),
           .dcache_req_o_t       (dcache_req_o_t),
           .InvalidateOnFlush    (1'b0),
-          .IsLoadPort           (1'b1)
+          .IsLoadPort           (2'b11)
       ) i_cva6_hpdcache_load_if_adapter_prefetch (
           .clk_i,
           .rst_ni,
 
           .hpdcache_req_sid_i(hpdcache_req_sid_t'(NumPorts - 1)),
 
-          .cva6_req_i     (dcache_req_ports[NumPorts - 2]),
+          .cva6_req_i     (dcache_req_ports_i[NumPorts - 1]),
           .cva6_req_o     (dcache_req_ports_o[NumPorts - 1]),
           .cva6_amo_req_i ('0),
           .cva6_amo_resp_o(  /* unused */),
@@ -231,7 +231,7 @@ module cva6_hpdcache_wrapper
         .dcache_req_i_t       (dcache_req_i_t),
         .dcache_req_o_t       (dcache_req_o_t),
         .InvalidateOnFlush    (CVA6Cfg.DcacheInvalidateOnFlush),
-        .IsLoadPort           (1'b0)
+        .IsLoadPort           (2'b00)
     ) i_cva6_hpdcache_store_if_adapter (
         .clk_i,
         .rst_ni,

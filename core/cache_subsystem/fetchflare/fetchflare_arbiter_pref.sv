@@ -81,7 +81,7 @@ parameter    ARBITER_WIDTH    = 4
     
     end
     
-    assign edge_mask= {mux_out[ARBITER_WIDTH-2:0],1'b0};
+    assign edge_mask= (ARBITER_WIDTH == 1)?{1'b0}: {mux_out[ARBITER_WIDTH-2:0],1'b0};
     assign grant= mux_out ^ edge_mask;
 
 

@@ -374,7 +374,7 @@ begin : Match
                 STRIDE_DETECTION: begin
                     if (prefetcher_lut[matched_index].stride + prefetcher_lut[matched_index].index == snoop_addr_i[0][INDEX_WIDTH - 1:0]) begin
                         prefetcher_lut_next[matched_index].index = snoop_addr_i[0][INDEX_WIDTH - 1:0];
-                        prefetcher_lut_next[matched_index].training_mode = HIT1;
+                        prefetcher_lut_next[matched_index].training_mode = HIT3;
                     end 
                     else begin
                         prefetcher_lut_next[matched_index].stride = snoop_addr_i[0][INDEX_WIDTH - 1:0] - prefetcher_lut[matched_index].index;
@@ -444,7 +444,7 @@ begin : Match
                 end 
                 PREFETCHING: begin
                     hwpf_fifo_write = 1; 
-                    hwpf_stride_base_internal[0].base_cline = (snoop_addr_i[0][TAG_WIDTH + INDEX_WIDTH - 1 : 0] + prefetcher_lut[matched_index].stride) 
+                    hwpf_stride_base_internal[0].base_cline = ({prefetcher_lut[matched_index].tag,prefetcher_lut[matched_index].index}/*snoop_addr_i[0][TAG_WIDTH + INDEX_WIDTH - 1 : 0] + prefetcher_lut[matched_index].stride*/) 
                                                                & {{(ADDR_WIDTH-BLOCK_OFFSET_WIDTH){1'b1}},{{(BLOCK_OFFSET_WIDTH){1'b0}}}}; 
                     //Calculating Cross Paging
                     if(hpdc_prefetcher_cachelines_r < (num_cacheline_page - 
@@ -514,7 +514,13 @@ begin : Match
         end 
     end 
 end 
-
+// always @(posedge clk_i) begin
+//    if(hwpf_stride_base_internal[0].base_cline != '0) begin
+//         $display("Time = %0t   the base cline is %0h and stride %0h",$time,  {hwpf_stride_base_internal[0].base_cline},prefetcher_lut[matched_index].stride);
+//         // if(snoop_valid_i[0])$display("time = %0t thesnoop add is %0h  ",$time, snoop_addr_i[0][TAG_WIDTH + INDEX_WIDTH - 1 : 0] );
+      
+//    end
+// end
 //**************************************************************************** FIFO *********************************************************
 `ifdef FIFO_Method_1 //if fifo is full do not write new data
   bram_based_fifo #(.Dw (160), .B(`HPDC_PREFETCHER_FIFO)) 
