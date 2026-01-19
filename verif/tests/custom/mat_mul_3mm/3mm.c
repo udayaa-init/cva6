@@ -65,7 +65,7 @@ void init_array(int ni, int nj, int nk, int nl, int nm,
 //   POLYBENCH_DUMP_FINISH;
 // }
 
-
+#pragma GCC optimize ("unroll-loops")
 /* Main computational kernel. The whole function will be timed,
    including the call and return. */
 static
@@ -80,7 +80,7 @@ void kernel_3mm(int ni, int nj, int nk, int nl, int nm,
 {
   int i, j, k;
 
-#pragma scop
+// #pragma scop
   /* E := A*B */
   for (i = 0; i < _PB_NI; i++)
     for (j = 0; j < _PB_NJ; j++)
@@ -105,7 +105,7 @@ void kernel_3mm(int ni, int nj, int nk, int nl, int nm,
 	for (k = 0; k < _PB_NJ; ++k)
 	  G[i][j] += E[i][k] * F[k][j];
       }
-#pragma endscop
+// #pragma endscop
 
 }
 
@@ -137,7 +137,11 @@ int main(int argc, char** argv)
 
   /* Start timer. */
   // polybench_start_instruments;
+  
     unsigned long _c = -read_csr(mcycle), _i = -read_csr(minstret);
+    write_csr(mhpmevent3,0x02 );
+  write_csr(mhpmevent4,0x05 );
+  _c =read_csr(mhpmcounter3), _i= read_csr(mhpmcounter4);
   /* Run kernel. */
   kernel_3mm (ni, nj, nk, nl, nm,
 	      POLYBENCH_ARRAY(E),
@@ -148,6 +152,7 @@ int main(int argc, char** argv)
 	      POLYBENCH_ARRAY(D),
 	      POLYBENCH_ARRAY(G));
      _c += read_csr(mcycle), _i += read_csr(minstret);
+     _c =read_csr(mhpmcounter3), _i= read_csr(mhpmcounter4);
   /* Stop and print timer. */
   // polybench_stop_instruments;
   // polybench_print_instruments;
