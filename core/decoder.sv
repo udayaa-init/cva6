@@ -169,7 +169,7 @@ module decoder
     illegal_instr_zic                      = 1'b0;
     virtual_illegal_instr                  = 1'b0;
     instruction_o.pc                       = pc_i;
-    instruction_o.trans_id                 = '0;
+    // instruction_o.trans_id                 = '0;
     instruction_o.fu                       = NONE;
     instruction_o.op                       = ariane_pkg::ADD;
     instruction_o.rs1                      = '0;

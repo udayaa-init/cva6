@@ -41,6 +41,8 @@ module scoreboard #(
     // advertise instruction to commit stage, if commit_ack_i is asserted advance the commit pointer
     // Instructions to commit - COMMIT_STAGE
     output scoreboard_entry_t [CVA6Cfg.NrCommitPorts-1:0] commit_instr_o,
+    output logic [CVA6Cfg.NrCommitPorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0]  commit_instr_trans_id_o,
+    output logic [CVA6Cfg.NrIssuePorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] issue_instr_trans_id_o,
     // Instruction is cancelled - COMMIT_STAGE
     output logic              [CVA6Cfg.NrCommitPorts-1:0] commit_drop_o,
     // Commit acknowledge - COMMIT_STAGE
@@ -136,7 +138,8 @@ module scoreboard #(
   always_comb begin : commit_ports
     for (int unsigned i = 0; i < CVA6Cfg.NrCommitPorts; i++) begin
       commit_instr_o[i] = mem_q[commit_pointer_q[i]].sbe;
-      commit_instr_o[i].trans_id = commit_pointer_q[i];
+      // commit_instr_o[i].trans_id = commit_pointer_q[i];
+      commit_instr_trans_id_o[i] = commit_pointer_q[i];
       commit_drop_o[i] = mem_q[commit_pointer_q[i]].cancelled;
     end
   end
@@ -152,8 +155,8 @@ module scoreboard #(
     orig_instr_o  = orig_instr_i;
     for (int unsigned i = 0; i < CVA6Cfg.NrIssuePorts; i++) begin
       // make sure we assign the correct trans ID
-      issue_instr_o[i].trans_id = issue_pointer[i];
-
+      // issue_instr_o[i].trans_id = issue_pointer[i];
+      issue_instr_trans_id_o[i] = issue_pointer[i];
       issue_instr_valid_o[i]    = decoded_instr_valid_i[i] & ~issue_full[i];
       decoded_instr_ack_o[i]    = issue_ack_i[i] & ~issue_full[i];
     end

@@ -40,6 +40,7 @@ module issue_read_operands
     // Entry about the instruction to issue - SCOREBOARD
     input scoreboard_entry_t [CVA6Cfg.NrIssuePorts-1:0] issue_instr_i,
     input scoreboard_entry_t [CVA6Cfg.NrIssuePorts-1:0] issue_instr_i_prev,
+    input logic [CVA6Cfg.NrIssuePorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] issue_instr_trans_id_i,
     // Instruction to issue - SCOREBOARD
     input logic [CVA6Cfg.NrIssuePorts-1:0][31:0] orig_instr_i,
     // Is there an instruction to issue - SCOREBOARD
@@ -255,7 +256,7 @@ module issue_read_operands
       .commit_o        (x_commit_o),
       .valid_i         (cvxif_instruction_valid),
       .x_off_instr_i   (orig_instr_i[0]),
-      .x_trans_id_i    (issue_instr_i[0].trans_id),
+      .x_trans_id_i    (issue_instr_trans_id_i[0]),
       .register_i      (rs),
       .rs_valid_i      (rs_valid)
   );
@@ -696,7 +697,7 @@ module issue_read_operands
         fu_data_n[i].imm = (CVA6Cfg.FpPresent && is_imm_fpr(issue_instr_i[i].op)) ?
             {{CVA6Cfg.XLEN - CVA6Cfg.FLen{1'b0}}, operand_c_regfile[i]} : issue_instr_i[i].result;
       end
-      fu_data_n[i].trans_id  = issue_instr_i[i].trans_id;
+      fu_data_n[i].trans_id  = issue_instr_trans_id_i[i];
       fu_data_n[i].fu        = issue_instr_i[i].fu;
       fu_data_n[i].operation = issue_instr_i[i].op;
       if (CVA6Cfg.RVH) begin

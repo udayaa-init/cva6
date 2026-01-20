@@ -36,6 +36,7 @@ module commit_stage
     input logic single_step_i,
     // The instruction we want to commit - ISSUE_STAGE
     input scoreboard_entry_t [CVA6Cfg.NrCommitPorts-1:0] commit_instr_i,
+    input logic [CVA6Cfg.NrCommitPorts-1:0][CVA6Cfg.TRANS_ID_BITS-1:0] commit_instr_trans_id_i, 
     // The instruction is cancelled - ISSUE_STAGE
     input logic [CVA6Cfg.NrCommitPorts-1:0] commit_drop_i,
     // Acknowledge that we are indeed committing - ISSUE_STAGE
@@ -124,7 +125,7 @@ module commit_stage
     end
   end
 
-  assign commit_tran_id_o = commit_instr_i[0].trans_id;
+  assign commit_tran_id_o = commit_instr_trans_id_i[0]; // Need trans_id
 
   logic instr_0_is_amo;
   logic [CVA6Cfg.NrCommitPorts-1:0] commit_macro_ack;
